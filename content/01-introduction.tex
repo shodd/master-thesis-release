@@ -1,0 +1,80 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\chapter{Introduction}\label{cha:introduction}
+
+The analysis of safety requirements of \emph{real-world hybrid systems} is important, especially when humans are involved.
+Ideally, such an analysis is performed before the system is built or deployed.
+However, doing this for every system individually is cumbersome, expensive and in some cases practically impossible.
+Instead, formal models can be used to describe the hybrid system in a well-defined mathematical manner.
+One of these models are \gls{sac}, which can be used to model hybrid systems, which include stochastic behavior.
+When done so, \emph{simulation} can be performed on a \gls{sac}.
+The results can then be used to infer properties and the behavior of the underlying system. 
+Then, further design choices can be based on these insights.
+With formal models and their simulation, a wide range of real-world hybrid systems can be analyzed.
+This chapter is structured as follows.
+First, the motivation of this work is explained in \Cref{sec:motivation}.
+Then, the research objectives are presented in \Cref{sec:research-objectives}.
+Afterwards, an overview on related work is given in \Cref{sec:related-work}.
+Finally, the outline of this work is presented in \Cref{sec:outline}.
+
+\section{Motivation}\label{sec:motivation}
+With \gls{sac}, the discrete, continuous and stochastic behavior of hybrid systems can be modeled.
+Additionally, \gls{sac} allow multiple forms of continuous nondeterminism, which can be used to model uncertainties within the system.
+To evaluate safety requirements, it is important, to compute the probability of the \gls{sac} to reach some critical state.
+Hereby, the nondeterminism should be resolved, such that this probability is maximized, which represents a worst-case scenario.
+This evaluation can be done by using simulation.
+Simulation is a great method, to gain insights on the underlying system quickly, which enables rapid development.
+Unfortunately, at the point of writing, no dedicated simulation tool for \gls{sac} exists.
+
+\section{Research Objectives}\label{sec:research-objectives}
+The main research objective of this work is the development of a simulator for \gls{sac}.
+Hereby, the inherent nondeterminism of \gls{sac} represents a challenge.
+This work aims to resolve this nondeterminism with Q-learning, which is a type of reinforcement learning \cite{q-learning}.
+This comes with another challenge, as Q-learning requires its state and action spaces to be finite.
+However, the respective spaces in \gls{sac} are continuous.
+To counteract this issue, this work aims to apply different discretization methods.
+With the nondeterminism resolved, the \gls{sac} becomes a \gls{des}, which can be evaluated with discrete event simulation, which this works simulation is based on.
+
+The secondary objective of this work is based on a recently published paper, regarding efficiency gains in the simulation of \glspl{hpng} \cite{plt-simulation}.
+The paper leverages the \gls{plt}, which is a state space representation of \glspl{hpng}, to increase the efficiency of their simulation.
+The \emph{reach tree} is a state space representation for \gls{sac}.
+Hence, the secondary research objective is to evaluate, to what extent the results of the paper translate to reach trees and \gls{sac}.
+
+\section{Related Work}\label{sec:related-work}
+
+\textcite{ha-definition} introduced the formal model of \glspl{ha} to mathematically describe hybrid systems.
+They also proposed the concept of flowpipe construction, which enables the reachability analysis of \glspl{ha}.
+Building upon this foundation, \textcite{ha-operational-semantics} defined the subclasses \gls{ra} and \gls{sa}, where the latter restricts flow rates to singular values.
+Both models were later extended with random clocks, resulting in the classes of \gls{sac} \cite{restricted-sar-flowpipe} and \gls{rac} \cite{rar-flowpipe}.
+\textcite{rar-flowpipe} employed history-dependent prophetic schedulers to compute maximal prophetic reachability probabilities for \glspl{rac} using reach trees derived from flowpipe construction.
+More recently, \textcite{rac-jonas} demonstrated that explicit knowledge of the scheduler is not required to determine these probabilities.
+
+Parallel to these developments, research on \glspl{hpng} advanced in a similar direction.
+\textcite{plt-one-shot} introduced the \gls{plt} representation for \glspl{hpng}, initially limited to single firings of general transitions.
+This approach was later extended to multiple firings by \textcite{plt-multi}.
+Further improvements were achieved by \textcite{plt-simulation}, who proposed executing simulations directly on the \gls{plt} rather than on the \gls{hpng} itself, significantly increasing efficiency.
+Nondeterministic conflicts in \glspl{plt} were resolved using several classes of schedulers originally proposed by \textcite{scheduler-hierarchy}.
+These schedulers were approximated using Q-learning, which \textcite{optimal-q-learning} proved to converge to optimal values.
+Their results were evaluated with the well-known water tank benchmark, introduced by \textcite{restricted-sar-flowpipe}.
+
+
+\section{Outline}\label{sec:outline}
+The remainder of this work is structured as follows.
+In \Cref{cha:preliminaries}, the preliminaries are introduced on which this work is based.
+This includes the syntax of \gls{sac}, the definition of reachability probabilities and methods required for this work's simulation.
+In \Cref{cha:algorithms}, the methodology of this work is presented.
+First, it is shown how the state and action spaces of \gls{sac} are discretized and used for Q-learning.
+Then, the functionality of the simulator is explained and how the reach tree may aid the simulation.
+In \Cref{cha:impl}, the implementation of the simulator is described.
+First, the usage of existing frameworks and data structures is explained.
+Then, it is shown, how the simulator can be configured and how results can be reproduced.
+Finally, insights into the efficient design of the simulator are given.
+In \Cref{cha:case-study}, the performance of the simulator is evaluated in a case study and a synthetic benchmark.
+Additionally, it is checked, whether the usage of the reach tree is beneficial or not.
+\Cref{cha:conclusion} concludes this work by summarizing the contributions, discussing the findings, and providing an outlook for future research. 
+
+\ifSubfilesClassLoaded{\printbibliography}
+
+\end{document}

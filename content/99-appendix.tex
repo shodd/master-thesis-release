@@ -1,0 +1,132 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\appendix
+
+\chapter{Appendix}
+
+\begin{algorithm}[ht]
+    \caption[Unrollment algorithm for \glsentryshort{sac}]{Unrollment algorithm for \acrshort{sac}}\label{alg:unrollment} 
+    \begin{algorithmic}[1]
+        \Input \acrshort{sac} $\SAC$, Jump Bound $u$
+        \Output unrolled \acrshort{sac} $\SAC_u$
+        \State $P \gets \{p \in \NatNums^{\StocDimensions} \mid \forall r \in \Lab : p_\project{r} \leq u\}$ \Comment{all expiration count permutations}\label{alg:unroll:create-permutations}
+        \ForAll{$p \in P$} \Comment{duplicating the underlying SA}\label{alg:unroll:begin-dupe-locations}
+            \ForAll{$\CurLoc \in \Loc$}
+                \State $\Loc_u \gets \Loc_u \cup \CurLoc^p$
+                \State $\Inv_u(\CurLoc^p) \gets \Inv(\CurLoc)$
+                \State $\Flow_u(\CurLoc^p) \gets \Flow(\CurLoc)$
+                \State $\Init_u(\CurLoc^p) \gets$ \Ternary{$\{0\}^{\StocDimensions} = p$}{$\Init(\CurLoc)$}{$\emptyset$}\label{alg:unroll:dupe-init}
+            \EndFor
+        \EndFor \label{alg:unroll:end-dupe-locations}
+        \State $\Lab_u \gets \{r^i \mid r \in \Lab, i \in \{0,\dots,\JumpBound-1\} \}$ \label{alg:unroll:dupe-clocks}
+        \ForAll{$r^i \in \Lab_u$}
+            \State $\Distr_u(r^i) \gets \Distr(r)$\label{alg:unroll:match-distributions}
+        \EndFor
+        \ForAll{$p \in P$}\label{alg:unroll:begin-edges}
+            \ForAll{$e = (\CurLoc_s,\JumpGuard,\JumpReset,\CurLoc_t) \in \Jump$}
+                \State $r \gets \Event(e)$\label{alg:unroll:get-label}
+                \If{$r = \bot$}\label{alg:unroll:non-stoch-edge}
+                    \State $e^p \gets (\CurLoc_s^p,\JumpGuard,\JumpReset,\CurLoc_t^p)$
+                    \State $\Jump_u \gets \Jump_u \cup \{e^p\}$
+                    \State $\Event_u(e^p) \gets \bot$
+                \ElsIf{$\exists p' \in P : p'_\project{r} = p_\project{r} + 1$}\label{alg:unroll:stoch-edge}
+                    \State $e^p \gets (\CurLoc_s^p,\JumpGuard,\JumpReset,\CurLoc_t^{p'})$
+                    \State $\Jump_u \gets \Jump_u \cup \{e^p\}$
+                    \State $\Event_u(e^p) \gets r^{p_\project{r}}$
+                \EndIf
+            \EndFor
+        \EndFor\label{alg:unroll:end-edges}
+        \State \Return $((\Loc_u,\Var,\Init_u,\Inv_u,\Flow_u,\Jump_u), \Lab_u,\Distr_u,\Event_u)$ \label{alg:unroll:return}
+    \end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[ht]
+\centering
+\begin{lstlisting}[language=C++]
+using VariableAssignment = std::map<VariableIndex, double>;
+
+std::vector<std::pair<Location*, VariableAssignment>> disc_inits;
+std::map<Jump*, std::vector<VariableAssignment>> disc_resets;
+
+void precomputeDiscretizations() {
+    for ( Location* loc : locations ) {
+        for ( VariableAssignment ass : discretizeBox( loc->init ) ) {
+            disc_inits.emplace_back( loc, std::move( ass ) );
+        }
+    }
+
+    for ( Jump* jmp : jumps ) {
+        for ( VariableAssignment ass : discretizeBox( jmp->reset ) ) {
+            disc_resets.emplace( loc, std::move( ass ) );
+        }
+    }
+}
+
+struct ProgressionChoice {
+    Jump* jump;
+    VariableAssignment* reset;
+};
+\end{lstlisting}
+\caption[Precomputations for discretization in C++]{
+   Example code for precomputing the discretizations for initial valuations and resets in C++, referenced in \Cref{ssec:discretization-and-q-tables}.
+   Source: own representation.
+}
+\label{fig:disc-example-code}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.55\textwidth]{figures/watertank/hpng.png}
+    \caption[\glsentryshort{HPnG} for water tank]{
+        The water tank from \Cref{sec:watertank-benchmark} modeled by a \acrshort{hpng}.
+        Source: \cite{optimal-q-learning}.
+    }
+    \label{fig:watertank-example-hpng}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.55\textwidth]{figures/watertank/sac-adapted.png}
+    \caption[Adapted \glsentryshort{sac} for water tank]{
+        The water tank from \Cref{sec:watertank-benchmark} modeled by a \acrshort{sac} adapted as described in \Cref{ssec:system-and-model-description}. % TODO quelle richtig (finde ich nicht aber plt paper sagt daher)
+        Source: adapted from \cite{restricted-sar-flowpipe}.
+    }
+    \label{fig:watertank-example-sac-adapted}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.55\linewidth]{figures/hpng/plt-full.png}
+    \caption[Full \glsentryshort{plt} example]{
+        Illustration of the full \acrshort{plt} up to time bound 5 for the HPnG in \Cref{fig:hpng-example}.
+        Source: \cite{plt-simulation} with own \ulcolor{red}{annotations}.
+    }
+    \label{fig:full-plt-example}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.55\linewidth]{figures/hpng/plt-labaled.png}
+    \caption[Labeled example \glsentryshort{plt}]{
+        The \acrshort{plt} in \Cref{fig:full-plt-example}, labeled based on the STL property $\mathit{tt} \UntilOperator{5} \neg (x \leq 5)$.
+        Source: \cite{plt-simulation}.
+    }
+    \label{fig:labled-plt-example}
+\end{figure}
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.55\linewidth]{figures/hpng/plt-reduced.png}
+    \caption[Recuded example \glsentryshort{plt}]{
+        The reduced \acrshort{plt} in \Cref{fig:labled-plt-example}, without irrelevant branches.
+        Source: \cite{plt-simulation}.
+    }
+    \label{fig:reduced-plt-example}
+\end{figure}
+
+
+\ifSubfilesClassLoaded{\printbibliography}
+
+\end{document}

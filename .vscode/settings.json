@@ -1,0 +1,27 @@
+{
+  "explorer.excludeGitIgnore": true,
+  "todo-tree.regex.regex": "((//|#|<!--|;|/\\*|^|%|\\\\)\\s*($TAGS)\\{*|^\\s*- \\[ \\])",
+  "files.autoSave": "off",
+  "files.autoSaveDelay": 10000,
+  "todo-tree.general.tags": [
+    "ASK",
+    "TODO",
+    "FIXME",
+    "MAYBE",
+    "HACK",
+    "NOTE",
+    "BUG",
+    "XXX",
+    "REVIEW",
+    "OPTIMIZE",
+    "QUESTION",
+    "CHANGED",
+    "DEPRECATED",
+    "IDEA",
+    "GPT"
+  ],
+  "editor.defaultFormatter": null,
+  "editor.formatOnSave": false,
+  "latex-workshop.latex.autoBuild.run": "never",
+  "latex-workshop.latex.external.build.command": ""
+}

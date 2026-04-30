@@ -1,0 +1,50 @@
+\documentclass[tikz,border=10pt]{standalone}
+
+\input{../../commands.tex}
+
+\begin{document}
+\begin{tikzpicture}[
+    xscale=2,yscale=1,thick,
+    arr/.style={-Latex,wwu-peridot,dashed,semithick,shorten >=0.1cm},
+    mypattern/.style={dash pattern={on 1.5mm off 1.5mm}},
+    myaltpattern/.style={dash pattern={on 0mm off 1.5mm on 1.5mm off 0mm}}
+]
+    
+    % value line
+    \def\StartX{2.62}
+    \def\EndX{7.38}
+    \draw[Latex-Latex] (\StartX,0) -- (\EndX,0);
+    \node at ({\EndX + 0.2},0) {$\RealNums$};
+
+    \foreach \x in {3,...,7} {%
+        \draw[dashed,wwu-cassis,semithick] (\x,0) -- ++(0,1.32);
+        \draw (\x,0) -- ++(0,-0.15);
+        \node at (\x,-0.35) {$\x$};
+    };
+
+    \foreach \x in {28,...,72}{%
+        \draw[very thin] ({\x*0.1},0) -- ++(0,-0.08);
+    };
+
+    \def\n{5}
+
+    % interval 1
+    \def\StartA{3.4};
+    \def\EndA{5.6};
+    \draw[|-|] (\StartA,1) -- (\EndA,1);
+    \node at ({\EndA + 0.2},1) {$I_1$};
+
+
+    % interval 2
+    \def\StartB{6.3};
+    \def\EndB{6.9};
+    \draw[|-|] (6.3,1) -- (6.9,1);
+    \node at (7.15,1) {$I_2$};
+
+    \foreach \x in {\StartA,\StartB,\EndA,\EndB,4,5} {%
+        \draw[dashed,wwu-peridot,semithick] (\x,0) -- ++(0,1.32);
+    };
+    
+
+\end{tikzpicture}
+\end{document}

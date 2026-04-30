@@ -1,0 +1,26 @@
+\documentclass[tikz,border=10pt]{standalone}
+
+\input{../../commands.tex}
+
+\begin{document}
+\begin{tikzpicture}[xscale=8, yscale=1, very thick]
+
+    \fill[wwu-peridot, opacity=0.5] (0.618,0.2) rectangle (1,-0.2);
+    
+    \draw[->]   (0,0) -- (1.2,0);
+    \node at (1.275,0) {$\Valuation(t)_\project{x}$};
+
+    \draw[color=wwu-cassis] (0,0.2) -- (0,-0.2);
+    \node[color=wwu-cassis] at (0,-0.5) {$\Valuation_\project{x}$};
+
+    \draw[] (0.618,0.2) -- (0.618,-0.2);
+    \node[color=wwu-peridot] at (0.618,-0.5) {$\inf(R_\project{x})$};
+
+    \draw[] (1,0.2) -- (1,-0.2);
+    \node[color=wwu-peridot] at (1,-0.5) {$\sup(R_\project{x})$};
+
+    \draw[thin] (0.618,0.35) -- (0.618,0.6) -- (1,0.6) -- (1,0.35);
+    \node at (0.809,0.9) {$R_\project{x}$};
+
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,28 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\begin{abstract}
+Verifying safety requirements of hybrid systems is crucial, especially when humans are involved.
+However, analyzing each system individually is often cumbersome, expensive, and in some cases infeasible.
+Formal models provide a way to describe hybrid systems in a mathematically precise manner, enabling general evaluation algorithms to be applied across multiple domains.
+
+This work focuses on \glspl{sac}, a formalism capable of representing hybrid systems with stochastic behavior.
+The main objective is the development of a simulator for \glspl{sac}.
+A key challenge lies in resolving the inherent nondeterminism of \glspl{sac}, which is addressed using Q-learning, a reinforcement learning technique.
+Since Q-learning requires finite state and action spaces, suitable discretization methods are introduced.
+With nondeterminism resolved, a \gls{sac} can be treated as a \gls{des}, allowing the use of discrete event simulation.
+
+The simulator developed in this work was integrated into \emph{RealySt} and supports fine-tuning for use-cases via command-line options for scheduler class, Q-learning hyperparameters and discretization settings.
+Its performance is evaluated using the well-established water tank benchmark and compared to analytical and simulation-based approaches from the literature.
+The results confirm the correctness of the simulator and demonstrate that Q-learning can successfully resolve continuous nondeterminism.
+
+A secondary objective was to investigate whether the \emph{reach tree}, a state-space representation used in analysis, can improve simulation efficiency.
+It was shown that reach tree guidance reduces runtime by enabling early termination of runs that cannot reach a goal state.
+However, this advantage is nullified by the enormous computational effort of the reach tree.
+\end{abstract}
+
+
+\ifSubfilesClassLoaded{\printbibliography}
+
+\end{document}

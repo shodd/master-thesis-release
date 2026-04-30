@@ -1,0 +1,70 @@
+\documentclass[tikz]{standalone}
+
+\usepackage{amsmath}
+\usepackage{amsfonts}                       % mathbb etc.
+\usepackage{siunitx}
+
+\input{../../commands.tex}
+
+
+\begin{filecontents*}{data-dh-np.csv}
+t,train-plt,train-sac,train-sac-g,sim-plt,sim-sac,sim-sac-g
+8,0.8,2.2,1.8,4.5,1.6,1.5
+9,1.0,2.4,2.0,4.7,2.1,1.9
+10,1.0,2.6,2.0,4.8,2.3,2.0
+11,1.2,2.8,2.4,5.2,2.2,1.9
+\end{filecontents*}
+
+%\begin{filecontents*}{data-dh-np.csv}
+%timebound,train-plt,train-sac,train-sac-g,sim-plt,sim-sac,sim-sac-g
+%8,
+%9,
+%10,
+%11,
+%\end{filecontents*}
+
+
+\begin{document}
+\begin{tikzpicture}
+
+    \begin{groupplot}[
+        group style={
+            group name=Efficiency,
+            group size=2 by 1,
+            horizontal sep=0.25cm,
+            vertical sep=0.25cm,
+        },
+        ybar,
+        enlarge x limits=0.2,
+        xtick={8,9,10,11},
+        ymajorgrids,
+        ymin=0,
+        ymax=5.5
+    ]
+
+    \nextgroupplot[
+        title=Training,
+        xlabel={$\TimeBound$},
+        ylabel={$\mathit{\mu s}$ per episode},
+        legend entries={PLT, SAC, SAC (guided)},
+        legend pos=north west
+    ]
+        \addplot[fill=wwu-cassis,draw=wwu-graphit] table [col sep=comma, x=t,y=train-plt] {data-dh-np.csv};
+        \addplot[fill=wwu-peridot,draw=wwu-graphit] table [col sep=comma, x=t,y=train-sac] {data-dh-np.csv};
+        \addplot[fill=wwu-ocean,draw=wwu-graphit] table [col sep=comma, x=t,y=train-sac-g] {data-dh-np.csv};
+
+    \nextgroupplot[
+        title=Simulation,
+        xlabel={$\TimeBound$},
+        ylabel={\rotatebox{180}{$\mathit{\mu s}$ per run}},
+        yticklabel pos=right,
+    ]    
+        \addplot[fill=wwu-cassis,draw=wwu-graphit] table [col sep=comma, x=t,y=sim-plt] {data-dh-np.csv};
+        \addplot[fill=wwu-peridot,draw=wwu-graphit] table [col sep=comma, x=t,y=sim-sac] {data-dh-np.csv};
+        \addplot[fill=wwu-ocean,draw=wwu-graphit] table [col sep=comma, x=t,y=sim-sac-g] {data-dh-np.csv};
+
+    \end{groupplot}
+
+
+\end{tikzpicture}
+\end{document}

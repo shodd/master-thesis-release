@@ -1,0 +1,96 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\chapter{Conclusion}\label{cha:conclusion}
+This chapter finalizes this work.
+First, the contents of this work are summarized in \Cref{sec:summary}.
+Then, in \Cref{sec:discussion}, the results of the work are discussed.
+Finally, an outlook is given in \Cref{sec:outlook}, on potential future research based on the findings of this work.
+
+\section{Summary}\label{sec:summary}
+Over the six chapters of this work, the development of a simulator for \glspl{sac} has been presented and explained.
+Additionally, it was evaluated to what extent the reach tree can be leveraged, to improve the efficiency of the simulator.
+First, in \Cref{cha:introduction}, the topic of this work was introduced and the research objectives formulated.
+Then, the preceding definitions, techniques and ideas on which this work was based on were presented in \Cref{cha:preliminaries}.
+Afterwards, the methodology of this work has been described in \Cref{cha:algorithms}.
+There, it has been shown how the continuous states, runs and nondeterministic choices of \glspl{sac} can be discretized.
+Moreover, it has been explained, how the nondeterminism can be resolved using Q-learning.
+By using these techniques, it has been shown, that a \gls{sac} becomes a DES, to which discrete event simulation can be applied.
+Also, it has been explained, why simulation on the reach tree is unreasonable and how the reach tree may still benefit the simulation.
+Based on this, the implementation was explained in \Cref{cha:impl}.
+It was explained, how the development was streamlined by using existing code, how the simulator has been made applicable to a wide range of academic and non-academic fields and what design choices were made in terms of efficient.
+Then, the performance of the simulator was evaluated in the water tank case study and a synthetic benchmark in \Cref{cha:case-study}.
+The results for the water tank were compared to the ones of other analytical tools and simulators.
+Furthermore, the reach tree's computation times and impact on the simulation were evaluated. 
+In this section, this work is finalized, by providing a discussion about the research objectives and an outlook over future work.
+
+The result of this work is a simulator for \glspl{sac}, which has been integrated into \emph{RealySt}, which is a tool, developed by the group of safety-critical systems at the university of Münster.
+Additionally, a (nonstochastic) reach tree can be generated to guide the simulation.
+The simulator offers configurability of the relevant parameters for the simulation, discretization, Q-learning and scheduler class via CLI parameters.
+This allows the user to fine-tune the simulation to improve efficiency and/or accuracy.
+The results of the simulator are reproducible, because the pseudo-random number generators can be seeded with a fixed seed.
+
+\section{Discussion}\label{sec:discussion}
+In the introduction of this work, two research objectives were formulated.
+The main objective was the development of a simulator for \glspl{sac}.
+The secondary objective was to evaluate to what extent the reach tree can be leveraged to improve the efficiency of the simulator.
+
+The first objective has been achieved.
+A fully functional simulator for \glspl{sac} has been developed and integrated into \emph{RealySt}.
+It supports a wide range of configurations via command-line parameters, including Q-learning hyperparameters, discretization settings, and scheduler classes.
+This enables users to fine-tune the balance between computational efficiency and result accuracy.
+Furthermore, reproducibility is ensured through providing a fixed seed for the pseudo-random number generators.
+In the water tank case study, the computed reachability probabilities matched those of analytical tools and alternative simulators, confirming the correctness of the implementation.
+Further, it has been shown, that the simulator is able to correctly handle the inherent continuous nondeterminism of \glspl{sac}.  
+
+The second objective can be answered as follows.
+It was shown that the reach tree can improve performance of the simulation by allowing premature termination of simulation runs that cannot reach a goal state.
+However, with increasing size, the reach tree can also negatively impact performance due to its growing memory requirements, which leads to cache inefficiencies.
+The impact of the guidance did not lead to statistically relevant improvements in terms of estimated reachability probabilities and consistency.
+It was shown, that the computation time of a reach tree significantly outweighs the runtimes of the simulation itself.
+Hence, while the reach tree can be a valuable tool for guiding the simulation under certain conditions, its use must be weighed carefully against the resulting computational overhead.
+
+Overall, this work demonstrates that simulation of \glspl{sac} using Q-learning is both feasible and effective.
+The proposed discretization methods and learning approach correctly handle the continuous nondeterminism.
+The integration of these methods into \emph{RealySt} provides a foundation for future research on efficient simulation of \glspl{sac}.
+
+\section{Outlook}\label{sec:outlook}
+Hereby, this work is concluded.
+Still, there are open questions on which future work can build.
+Additionally, some desirable features are not implemented in the simulator.
+
+\paragraph{Extension to \glspl{rac}}
+\glspl{sac} are \glspl{rac} with singular flow rates.
+The flow rates of \glspl{rac} can be rectangular.
+This creates another form of continuous nondeterminism in the choice of a flow rate.
+This work's simulator does not support rectangular flow rates.
+Hence, it is of interest, how these flow rates can be incorporated into the simulator and to what extent the techniques of this work can be used to do so.
+
+\paragraph{\gls{plt} for Discretized \glspl{sac}}
+It has been shown, that via discretization and Q-learning a \gls{sac} becomes a DES.
+A \gls{hpng} is a DES to which a symbolic state space representation, the \gls{plt}, has been constructed.
+Simulating on a \gls{plt} instead of the corresponding \gls{hpng} directly has led to a more efficient simulation.
+It is of interest whether a such state space representation exists for a discretized \glspl{sac} and how it affects the efficiency of the simulation.
+
+\paragraph{SingularAnalyzer in HyPro}
+In this work, the RectangularAnalyzer in HyPro has been used for flowpipe construction.
+During the development of the simulator it was observed that the latest version of HyPro also provides a SingularAnalyzer.
+However, it was unable to compute the flowpipe within a reasonable amount of time, in which the RectangularAnalyzer already terminated.
+It is of interest, why this is the case and if it can be used, how it affects reach tree construction for \glspl{sac}.
+Also, the existence of the SingularAnalyzer implies, that there may be a flowpipe construction algorithm, optimized for \glspl{sac}.
+
+\paragraph{Rectangular Resets on Stochastic Jumps}
+Currently, the simulator of this work does not support rectangular resets on stochastic jumps.
+These resets can be discretized and decided upon by a Q-learning agent.
+This would likely require changes in the workflow of the simulator.
+
+\paragraph{Reduction of Generated Reach Tree Nodes}
+In \cite{plt-simulation}, it was proposed to apply the \gls{plt} reduction partly during construction.
+This leads to fewer parametric locations being generated and significantly lower compilation times.
+Currently, there is no equivalent method available in the flowpipe construction of HyPro.
+It remains to evaluate, whether this method can be translated to the construction of reach trees.
+This would not only benefit this work's simulation, but also the reachability analysis of RealySt.
+
+
+\end{document}

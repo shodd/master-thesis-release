@@ -1,0 +1,94 @@
+\documentclass[tikz]{standalone}
+
+\usetikzlibrary{arrows,automata,backgrounds,positioning,intersections,shapes,decorations.pathreplacing,positioning, patterns,calc,patterns.meta}
+\usepackage[nointegrals]{wasysym}
+\usepackage{tkz-euclide}
+\usepackage{subcaption}
+%\captionsetup[sub]{margin=0pt}
+\usepackage{graphicx}
+\usepackage{xspace}
+\usepackage{pgfplots}
+\pgfplotsset{compat=newest}
+\usepgfplotslibrary{fillbetween}
+\usepackage{nicefrac}
+
+\begin{document}
+
+\begin{tikzpicture}[
+scale=1,
+%framed,
+baseline,remember picture,
+%baseline={([yshift={-1.6ex}]current bounding box.north)},
+n/.style={draw, text width = 1.5cm, %minimum height = 1.7cm, 
+align = center, font= \footnotesize, rounded corners, very thick, execute at begin node=\setlength{\baselineskip}{8pt}%
+},
+en/.style={draw=none, minimum height=0cm, font = \scriptsize, align = center},%
+c/.style={draw, fill, black, circle, inner sep=0, outer sep=0, minimum size=1mm},
+l/.style={anchor=west, inner sep=0, font=\footnotesize},
+]
+
+\node[n, anchor=west](l0) at (-0.2,-1.7) {
+	$\ell_0$\\
+	\vspace{0.13cm} 	
+	$\dot{x}=1$\\
+	$\dot{y}=0$\\
+	$\dot{r}=1$ \\ 
+	\vspace{0.13cm} $x\leq 4$	};
+
+%\node[n, anchor=south, minimum height = 2.1cm](l1) at (2.5,-3.2) {$\ell_1$\\\vspace{0.13cm}
+\node[n, anchor=south](l1) at (2.5,-3.2) {$\ell_1$\\\vspace{0.13cm}
+$\dot{x}=0$\\ 		
+$\dot{y}=1$\\ 		
+$\dot{r}=0$};
+
+\node[n, anchor=south](l3) at (2.5,-1.2) {$\ell_3$\\
+	\vspace{0.13cm}	
+	$\dot{x}=1$\\		
+	$\dot{y}=1$\\	
+	$\dot{r}=0$
+};
+
+% INITIAL -------------------
+%\node[en, text width=0.8cm,execute at begin node=\setlength{\baselineskip}{8pt}] (init) at (-2,0) {$x=0$\\$s=0$};
+%\draw[-latex, very thick] (init) to (l1.west);
+
+%\node[en, text width=1.3cm,execute at begin node=\setlength{\baselineskip}{8pt}] (init) at ($(l1.west)-(1.2,0)$) {$x=1$\\$y\in[1,3]$\\$s=0$};
+%\draw[-latex, very thick] (init) to  (l1.west);
+
+
+\node[en, text width=1.2cm,
+%execute at begin node=\setlength{\baselineskip}{8pt}, 
+anchor=south west, %draw, 
+inner xsep=0pt
+] (init) at 
+%($(l1.north west)-(0.1,0)$) 
+(-0.2,-0.1)
+{$x=1$\\$y\in[1,4]$\\$r=0$};
+
+\draw[-latex, very thick] (init.south)  -- (l0.106);
+
+
+
+% TRANSITIONS ----------------
+
+\draw[-latex, very thick, bend left] (l0.70) to node[en, above, xshift=-0.1cm, yshift=0.1cm] {$r$}  (l3.190);
+
+%\draw[] (l1) to  node[en, below] {$s:=0$} (loff);
+\draw[-latex, very thick, bend right] (l0.290) to node[en, left] {$x\in [2,4]$} (l1.220);
+
+%\draw[-latex, very thick] (l1) to node[en, above] {$y\geq 5$} (l2);
+%\draw[-latex, very thick] (l1.40) -| node[en, near start, above] {$y\geq 5 $} (l2.north);
+%\draw[-latex, very thick, bend left] (l1.40) to node[en, right, xshift=0.25cm] {$y\geq 5  $} (l2.110);
+
+%\draw[-latex, very thick] (l3.40) -| node[en, above] {$x \geq 2,y\geq 9.5  $} (l4.north);
+%\draw[-latex, very thick, bend left] (l3.40) to node[en, right, xshift=0.25cm,yshift=1mm] {$x \geq 2$,\\$y\geq 9.5  $} (l4.110);
+%\draw[-latex, very thick, bend left] (l3.60) to node[en, above] {$x \geq 2,y\geq 10  $} (l4.120);
+
+
+%\draw[-latex, bend left, very thick] (l1) to node[en, right, near start] {$t=15$} (l3);
+
+
+\end{tikzpicture}
+
+
+\end{document}

@@ -1,0 +1,822 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\ifSubfilesClassLoaded{\listoffigures}
+
+\chapter{Preliminaries}\label{cha:preliminaries}
+
+This chapter introduces the already existing mathematical definitions and formalisms this work is based on.
+The main goal of this work is to create a \emph{simulator} for \glspl{sac}. 
+Hence, this chapter contains their definition and existing techniques for simulation, on which this work's simulator is based on.
+Recent work has shown, that for the simulation of \glspl{hpng}, techniques of an analytical approach can be leveraged, in order to increase the efficiency of the simulation \cite{plt-simulation}.
+The secondary objective of this work, is to evaluate, to what extent the results for \glspl{hpng} translate to \glspl{sac}.
+For this reason, an analytical approach for the evaluation of \glspl{sac}, called \emph{reachability analysis}, is included and explained in this chapter.
+
+This chapter is structured as follows.
+It starts with mathematical fundamentals like \emph{number sets}, \emph{convex geometry} and \emph{distributions} in \Cref{sec:fundamentals}.
+Then, in \Cref{sec:formal-models}, \glspl{sac} are introduced as an extension to \glspl{sa}.
+Next is \Cref{sec:reachability-probabilities}, which is about reachability probabilities and how they can be computed analytically.
+Finally, \emph{Simulation} is introduced in \Cref{sec:simulation}.
+
+\section{Fundamentals}\label{sec:fundamentals}
+In this section general mathematical concepts are introduced, which are not specific to the domain of the work.
+Most of the actual definitions are based on \cite{rar-journal} and \cite{rac-jonas}.
+However, some additional definitions are added to better fit the requirements of this work.
+
+\paragraph{Number Sets}
+Let $\RealNums$, $\RatNums$ and $\NatNums$ denote the set of real, rational and natural numbers, respectively.
+Note, that the natural numbers include zero, formally $0 \in \NatNums$.
+These sets may be restricted by appending lower indicates.
+For example is $\RealPosNums$ the set of nonnegative reals and $\NatNums_{>0}$ the set of positive naturals.
+
+\paragraph{Ordered Sets and Tuples}
+Given an ordered set of variables $X$ of size $d = \abs{X}$, some domain $D$ and a tuple $q = (q_1,\dots,q_d) \in D^d$.
+For the variable $x \in X$ at the $i$th position according to the ordering let $q_\project{x}$ refer to $q_i$. 
+
+\paragraph{Intervals}
+Let $\Intervals$ be the set of all real-valued intervals of the form $[a,b]$, $[a,\infty)$, $(-\infty,b]$ or $(-\infty,\infty)$ for some $a,b \in \RatNums$ with standard set semantics.
+An interval $I \in \Intervals$ is \emph{lower-bounded} (by $a$) iff it has the form $[a,b]$ or $[a,\infty)$ and analogously \emph{upper-bounded} (by $b$) iff it has the form $[a,b]$ or $(-\infty,b]$.
+The restriction to closed intervals and rational endpoints arise from the software implementation.
+An interval is a \emph{singleton} if it is lower- and upper-bounded by the same value.
+In this work a subset $\ClosedIntervals$ is introduced additionally, which excludes intervals with infinite endpoints, formally $\ClosedIntervals = \{[a,b] \subseteq \RealNums \mid a,b \in \RatNums\}$.
+It is used to further restrict intervals in some places, which are required to be final by the latter introduces \emph{Q-learning}.
+As $\ClosedIntervals \subseteq \Intervals$, positive findings based on $\Intervals$ translate when restricted to $\ClosedIntervals$.
+It is noted, whenever $\Intervals$ is replaced by $\ClosedIntervals$ in a cited or adapted definition.
+
+\paragraph{Rectangles}
+A \emph{($d$-dimensional) rectangle} $R \in \Intervals^d$ is a tuple of $d \in \NatNums$ intervals.
+A rectangle is \emph{empty} iff at least one of its dimensions is an empty interval.
+An empty rectangle is denoted by the empty set $\emptyset$.
+A rectangle is a \emph{singleton} if all of its intervals are singletons.
+A \emph{($d$-dimensional) box} $B \in \ClosedIntervals^d$ is a $d$-dimensional rectangle with purely closed intervals \cite{hypro}.
+
+\paragraph{Convex Geometry}
+A $d$-dimensional set $M \subseteq \RealNums^d$ is \emph{convex} iff $\lambda a + (1 - \lambda) b \in M$ for all $a, b \in M$ and $\lambda \in [0,1]$.
+Intervals and rectangles are convex.
+The intersection of two convex sets is convex.
+Comparisons between two vectors $a,b \in \RealNums^d$ are \emph{componentwise}, formally $a \sim b \iff \forall i \in \{1,\dots,d\} : a_i \sim b_i$ for each comparison operator $\sim \in \{<,\leq,\geq,>\}$ respectively.
+A \emph{convex polyhedron} $P \subseteq \RealNums^d$ is the intersection of finitely many closed halfspaces.
+It can be described by its $\mathcal{H}$\emph{-representation} $(A,b)$ such that $P = \{ x \in \RealNums^d \mid Ax \leq b \}$, where $A \in \RealNums^{m \times d}$ and $b \in \RealNums^m$ for $m \in \NatNums$ halfspaces.
+An \emph{affine map} is a function $f: \RealNums \mapsto \RealNums^d$ with $f(x) = a x + b$ for some $a, b \in \RealNums^d$.
+The \emph{preimage} of a convex set $M$ under an affine map $f$ is the convex set $\Preimage = \{ x \in \RealNums \mid f(x) \in M \}$.
+
+\paragraph{Distributions}
+A \emph{continuous distribution} is described by a \emph{probability density function (PDF)} $\mathit{dist}: \RealPosNums \mapsto [0,\infty)$, where it must hold that $\int_{0}^\infty \mathcal{f}(v)\,dv = 1$.
+Its \emph{support} is defined as $\Support(\mathit{dist}) = \{x \in \RealPosNums \mid \mathit{dist}(x) > 0\}$.
+Let $\Distributions$ be the \emph{set of all continuous distributions}.
+
+\section{Formal Models}\label{sec:formal-models}
+In this section, the formal models used in this work are presented alongside their operational semantics.
+\Glspl{sa} have previously been defined in \cite{ha-operational-semantics,ha-definition}.
+They are introduced in \Cref{ssec:singular-automata}.
+\glspl{sa} are \glspl{ra} with singular flow rates \cite{ha-operational-semantics}.
+\glspl{ra} have been extended to \glspl{rac} \cite{rar-flowpipe,rar-journal,rac-jonas}.
+Accordingly, \glspl{sac} are \glspl{rac} with singular flow rates.
+They are introduced in \Cref{ssec:sac}.
+
+\subsection{Singular Automata}\label{ssec:singular-automata}
+\glspl{sa} can be used to model \emph{hybrid systems}.
+Hybrid systems have both \emph{discrete} and \emph{continuous} components.
+The former can be expressed with \emph{locations} and the latter with \emph{variables}.
+\emph{Initial conditions} can be modeled with \emph{initial states}.
+\emph{Boundaries} can be expressed by \emph{invariants}.
+The \emph{behavior} of the system can be modeled by \emph{flow rates} and \emph{jumps}.
+\emph{Uncertainties} can be expressed via multiple forms of \emph{nondeterminism}.
+
+The following definition is derived from the one for \glspl{ra} in \cite{rac-jonas}.
+The flow rates have been adapted to be singular.
+Also, some rectangles have been restricted to be boxes and some notation moved to outside the definition.
+
+\begin{definition}{Syntax of Singular Automata}{syntax-of-singular-automata}
+    A \acrfull{sa} is a tuple $\SA = (\Loc, \Var, \Inv, \Init, \Flow, \Jump)$ with the following properties:
+    \begin{itemize}
+        \item $\Loc$ is a finite, nonempty set of \emph{locations}.
+        \item $\Var$ is a finite, ordered set of $\abs{\Var} = \ContDimensions$ \emph{(continuous) variables}.
+        \item $\Inv: \Loc \mapsto \Intervals^{\ContDimensions}$ assigns an \emph{invariant} to each location.
+        \item $\Init: \Loc \mapsto \ClosedIntervals^{\ContDimensions}$ assigns \emph{initial states} to each location satisfying
+        \begin{enumerate}[label=(\roman*)]
+            \item $\forall l \in \Loc : \Init(l) \subseteq \Inv(l)$ and
+            \item $\exists l \in \Loc : \Init(l) \neq \emptyset$.
+        \end{enumerate}
+        \item $\Flow: \Loc \mapsto \RealNums^{\ContDimensions}$ assigns \emph{(flow) rates} to each location.
+        \item $\Jump \subseteq (\Loc \times \Intervals^\ContDimensions \times (\ClosedIntervals \cup {\Identity})^{\ContDimensions} \times \Loc)$ is a finite set of jumps, where for each jump $e = (\CurLoc, \JumpGuard, \JumpReset, \CurLoc') \in \Jump$ and variable $v \in \Var$
+        \begin{itemize}
+            \item $\JumpGuard_\project{x} \neq \emptyset$,
+            \item if $\JumpReset_\project{x} = \Identity$, then $\Inv(\CurLoc)_\project{x} \cap \JumpGuard_\project{x} \subseteq \Inv(\CurLoc')_\project{x}$ and
+            \item if $\JumpReset_\project{x} \neq \Identity$, then $\JumpReset_\project{x} \cap \Inv(\CurLoc')_\project{x} \neq \emptyset$.
+        \end{itemize}
+    \end{itemize}
+\end{definition}
+
+For a jump $e = (\CurLoc, \JumpGuard, \JumpBound, \CurLoc') \in \Jump$, let $\JumpSource(e) = \CurLoc$ and $\JumpTarget(e) = \CurLoc'$ be the \emph{source} and \emph{target} location respectively.
+Moreover, let $\JumpGuard(e) = \JumpGuard$ and $\JumpReset(e) = \JumpReset$ give access to the \emph{guard} and \emph{reset}.
+
+The \emph{\glspl{ra} definition} in \cite{rar-journal} rectangular has (flow) rates.
+As defined in \cite{ha-definition}, \glspl{sa} are \glspl{ra}, where the (flow) rates are singletons.
+To simplify notation, the (flow) rates are defined as real values directly in the \emph{\glspl{sa} definition} above.
+
+\Cref{def:syntax-of-singular-automata} differs from the \glspl{ra} definition in terms of the allowed initial states and the resets. 
+Where the \glspl{ra} definition allows rectangles, the \glspl{sac} definition only permits boxes.
+This change is necessary, because Q-learning, which is used in this work, requires them to be finite.
+No further modifications have been made.
+
+Any \gls{sa} constructed according to the \glspl{sa} definition also fulfills the \glspl{ra} definition.
+This is, because if a component was replaced, then the new component is a subset of it.
+Hence, positive results translate to this definition.
+
+For the rest of this subsection assume a \gls{sa} $\SA = (\Loc, \Var, \Inv, \Init, \Flow, \Jump)$ with $\ContDimensions$ variables.
+Also, the rest of this subsection is based the definitions for \glspl{ra} in \cite{rar-journal}, which have been adapted to \glspl{sa} if necessary.
+
+\paragraph{Semantics}
+A \emph{state} of $\SA$ is a tuple $(\CurLoc, \Valuation) \in \Loc \times \RealNums^{\ContDimensions}$ containing the \emph{current location} $\CurLoc \in \Loc$ and the \emph{valuation} $\Valuation \in \Inv(\Loc)$ of the continuous variables.
+Hence, the \emph{set of all states of $\SA$} is $\StateSetSA = \{ (\CurLoc, \Valuation) \in \Loc \times \RealNums^{\ContDimensions} \mid \Valuation \in \Inv(\CurLoc) \}$.
+
+The state of a \gls{sa} may progress in two ways.
+Either by letting time pass, which is called a \emph{flow} ($\RuleSAFlow$) or by taking a \emph{jump} ($\RuleSAJump$).
+A flow describes the residence in a location $\CurLoc$ for a period of time $t$, where the valuation $\Valuation$ changes according to $\Flow$.
+Both the original and progressed state have to fulfill the invariants in that location.
+The formal operational semantics \cite{ha-operational-semantics} are:
+\[
+    \inference[$\RuleSAFlow$\label{rule:sa-flow}]{
+        t \in \RealPosNums \cosep \CurLoc \in \Loc \cosep \Valuation,\Valuation' \in \Inv(\CurLoc) \cosep \Valuation' = \Valuation + t \cdot \Flow(\CurLoc)
+    }{
+        (\CurLoc, \Valuation) \Operation{t}{\SA} (\CurLoc, \Valuation')
+    }.
+\]
+
+A jump describes the instantaneous change from one location to another one.
+Let~$e = (\CurLoc,\JumpGuard,\JumpReset,\CurLoc') \in \Jump$ be a jump and $\sigma = (\CurLoc, \Valuation) \in \StateSetSA$ be a state.
+Then, $e$ is \emph{enabled} in $\sigma$ iff $\Valuation \in \Inv(\CurLoc) \cap \JumpGuard$.
+If such a jump is performed, the location is updated to $\CurLoc'$ and the valuation according to $\JumpReset$.
+The valuation of a variable~$x \in \Var$ does not change if $\JumpReset_\project{x} = \Identity$, but otherwise is set to anything within $\JumpReset_\project{x}$. 
+The set of all reset applications is denoted by~$\JumpReset(\Valuation) = \{\Valuation' \in \RealNums^\ContDimensions \mid \forall x \in \Var : ((\JumpReset_\project{x} = \Identity \land \Valuation'_\project{x} = \Valuation_\project{x}) \lor (\JumpReset_\project{x} \neq \Identity \land \Valuation'_\project{x} \in \JumpReset_\project{x}))\}$.
+The formal operational semantics are:
+\[
+    \inference[$\RuleSAJump$\label{rule:sa-jump}]{
+        e = (\CurLoc, \JumpGuard, \JumpReset, \CurLoc') \in \Jump\\
+        \Valuation \in \Inv(\CurLoc) \cap \JumpGuard \cosep \Valuation' \in \JumpReset(\Valuation) \cap \Inv(\CurLoc')
+    }{  
+        (\CurLoc, \Valuation) \Operation{e}{\SA} (\CurLoc', \Valuation')
+    }.
+\]
+
+The before and after state of a jump uniquely determine the applied reset.
+Hence, it is only added to the notation if necessary as $\sigma \Operation{e,\AppliedReset}{\SA} \sigma'$.
+The restrictions for guards and resets in \Cref{def:syntax-of-singular-automata} assure, that invariants do not hinder a jump.
+This is because if a variable is reset, then the respective reset interval and target location's invariant interval must overlap and hence, there must be a legal value.
+On the other hand, if a variable is not reset, then it fulfills the target locations' invariants.
+Any model violating these conditions can easily be transformed into one that does, by aligning guard and reset with the target location's invariant \cite{rar-journal}.
+
+\paragraph{Nonblocking}\label{par:blocking-in-singular-automata}
+This paragraph is based on the definition for \emph{nonblocking \gls{ra}} in \cite{rar-journal}.
+Their definition is adapted to \emph{nonblocking \glspl{sa}}.
+A state is \emph{blocking} if neither a flow nor a jump is possible.
+Consequently, a \gls{sa} is \emph{nonblocking} if there is no blocking state in its state-space, which is a sufficient condition for deadlock freedom.
+
+\begin{definition}{Nonblocking Singular Automaton}{nonblocking-singular-automaton} % TODO refernzieren
+    A \gls{sa} $\SA$ is \emph{nonblocking} if for each location $l \in \Loc$ and each variable $x \in \Var$:
+    \begin{itemize}
+        \item if $\Inv(l)_\project{x}$ is lower-bounded by $a \in \RatNums$ and $\Flow(l)_\project{x} < 0$ then for all $\Valuation \in \Inv(l)$ with $\Valuation_\project{x} = a$ there exists a jump $e \in \Jump$ with $\Valuation \in \JumpGuard(e)$ and
+        \item if $\Inv(l)_\project{x}$ is upper-bounded by $b \in \RatNums$ and $\Flow(l)_\project{x} > 0$ then for all $\Valuation \in \Inv(l)$ with $\Valuation_\project{x} = b$ there exists a jump $e \in \Jump$ with $\Valuation \in \JumpGuard(e)$.
+    \end{itemize}
+\end{definition}
+
+\subsection{Singular Automata with Random Clocks}\label{ssec:sac}
+\glspl{sac} are an extension of \glspl{sa}.
+They additionally provide the ability to model \emph{stochastic} components.
+This can be done using random clocks following some continuous distribution.
+
+The following definition for the syntax of \glspl{sac} is based on the one for the syntax of \glspl{rac} in \cite{rac-jonas}. 
+
+\begin{definition}{Syntax of Singular Automata with Random Clocks}{syntax-of-sac}
+    A \acrfull{sac} is a tuple $\SAC = (\SA,\Lab,\Distr,\Event)$ with the following properties:
+    \begin{itemize}
+        \item $\SA = (\Loc,\Var,\Inv,\Init,\Flow,\Jump)$ is a \gls{sa}.
+        \item $\Lab$ is a finite, ordered set of $\abs{\Lab} = \StocDimensions$ random clocks.
+        \item $\Distr: \Lab \mapsto \Distributions$ is a function mapping each random clock to a distribution.
+        \item $\Event: \Jump \mapsto (\Lab \cup \{\bot\})$ declares jump $e \in \Jump$ as \emph{stochastic} if $\Event(e) \in \Lab$, and as \emph{nonstochastic} otherwise.
+            For a stochastic jump $e \in \Jump$ it is required that $\JumpGuard(e) = \RealNums^{\ContDimensions}$.
+        \item The \gls{sa} obtained from $\SA$ by removing all stochastic jumps from its edge set $\Jump$ is nonblocking.
+    \end{itemize}
+\end{definition}
+
+% TODO explain how stochastic clocks work
+
+For the rest of this subsection assume a \gls{sac} $\SAC = (\SA,\Lab,\Distr,\Event)$ with $\abs{\Lab} = \StocDimensions$ and $\SA = (\Loc,\Var,\Inv,\Init,\Flow,\Jump)$ and $\abs{\Var} = \ContDimensions$.
+
+\paragraph{States}
+The following definitions are based on \cite{rac-jonas}.
+A \emph{state} of $\SAC$ is a tuple $\sigma = (\CurLoc, \Valuation, \ClockDurations, \ExpTimeVec) \in \Loc \times \RealNums^{\ContDimensions} \times \RealPosNums^{\StocDimensions} \times \RealPosNums^{\StocDimensions}$.
+Hereby, $(\CurLoc, \Valuation) \in \StateSetSA$ is a state of the underlying \gls{sa} $\SA$ and $\ClockDurations,\ExpTimeVec \in \RealPosNums^{\StocDimensions}$ are the \emph{durations of enabledness} and \emph{expiration time} of the random clocks, respectively.
+For each random clock $r \in \Lab$ the duration of enabledness must not exceed its expiration time, formally $\ClockDurations_\project{r} \leq \ExpTimeVec_\project{r}$.
+The expiration time of $r$ is based on its distribution, formally $\ExpTimeVec_\project{r} \in supp(\Distr(r))$.
+Let $\StateSetSAC$ be the \emph{set of all states of $\SAC$}.
+The stochastic parts $\ClockDurations$ and $\ExpTimeVec$ of the state are omitted if not required such that $(\CurLoc,\Valuation) \in \StateSetSAC$ refers to $\DestructedState \in \StateSetSAC$ for some $\ClockDurations,\ExpTimeVec \in \RealPosNums^{\StocDimensions}$.
+
+\paragraph{Semantics}
+The following definitions are based on \cite{rar-journal} and \cite{rac-jonas}.
+Let $\ClocksEnabled: \Loc \mapsto \{0,1\}^{\StocDimensions}$ indicate which random clocks are \emph{enabled} in a location.
+For a random clock this is the case, when there is an outgoing stochastic jump labeled with it, formally $\forall l \in \Loc, r \in \Lab : \ClocksEnabled(l)_\project{r} = 1 \iff \exists e \in \Jump : \JumpSource(e) = l \land \Event(e) = r$.
+The nonstochastic behavior of \glspl{sa} translates to \glspl{sac}.
+The flow ($\RuleSAFlow$) is adapted to also track the durations of enabledness of the random clocks.
+Furthermore, these durations are restricted by the expiration times.
+The operation semantics are:
+\[
+    \inference[$\RuleSACFlow$\label{rule:sac-flow}]{
+        (\CurLoc, \Valuation) \Operation{t}{\SA} (\CurLoc, \Valuation') \cosep \ClockDurations' = \ClockDurations + t \cdot \ClocksEnabled(\CurLoc) \cosep \ClockDurations' \leq \ExpTimeVec
+    }{
+        (\CurLoc, \Valuation, \ClockDurations, \ExpTimeVec) \Operation{t}{\SAC} (\CurLoc, \Valuation',\ClockDurations',\ExpTimeVec)
+    }.
+\]
+
+The nonstochastic jump of \glspl{sac} is based on the jump of the underlying \gls{sa}.
+Additionally, it is ensured, that the jump is not labeled with a random clock and hence, is nonstochastic.
+The operation semantics are:
+
+\[
+    \inference[$\RuleSACJumpN$\label{rule:sac-jump-n}]{
+        (\CurLoc,\Valuation) \Operation{e}{\SA} (\CurLoc',\Valuation') \cosep \Event(e) = \bot
+    }{
+        (\CurLoc, \Valuation, \ClockDurations, \ExpTimeVec) \Operation{e}{\SAC} (\CurLoc', \Valuation',\ClockDurations,\ExpTimeVec)
+    }.
+\]
+
+\glspl{sac} additionally introduce the stochastic jump ($\RuleSACJumpS$).
+Under the hood, it functions just like a nonstochastic jump in a \gls{sa}.
+However, it is further restricted by a stochastic condition.
+For the jump to be enabled, the labeled random clock's duration of enabledness has to match its expiration time.
+When jumped, the former is set to 0 and the latter redrawn from the distribution of the random clock.
+Note, that \Cref{def:syntax-of-sac} requires stochastic jumps to be unguarded, which assures, that the \gls{sac} is nonblocking.
+The operational semantics are:
+
+% TODO labels and references for inference rules
+\[
+    \inference[$\RuleSACJumpS$\label{rule:sac-jump-s}]{ 
+        (\CurLoc,\Valuation) \Operation{e}{\SA} (\CurLoc',\Valuation') \cosep \Event(e) = r \in \Lab \cosep \ClockDurations_\project{r} = \ExpTimeVec_\project{r} \cosep \ClockDurations_\project{r} = 0 \\
+        \ExpTimeVec'_\project{r} \in \Support(\Distr(r)) \cosep \forall r' \in \Lab \setminus \{r\} : \ClockDurations'_\project{r'} = \ClockDurations_\project{r'} \cosep \ExpTimeVec'_\project{r'} = \ExpTimeVec_\project{r'}
+    }{
+        (\CurLoc, \Valuation, \ClockDurations, \ExpTimeVec) \Operation{e}{\SAC} (\CurLoc', \Valuation',\ClockDurations',\ExpTimeVec')
+    }.
+\]
+
+As defined in \cite{rar-journal}, in this work the inclusion of identical jumps with different event labels is not supported, formally $e,e' \in \Jump : e = e' \implies \Event(e) = \Event(e')$.
+Following the authors' reasoning, supporting this would require extending jump specifications with a unique identity, as it is not guaranteed that the label can be inferred from the before and after states.
+An example of a \gls{rac} was given in \cite{rar-journal}, which is adapted to this work's definition of \glspl{sac} in \Cref{ex:sac}.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.5\linewidth]{tikz/running-example/SAC}
+    \caption[Example \glsentryshort{sac}]{
+        \acrshort{sac} $\SAC$ with $\Lab = \{r\}$.
+        Guards and resets are omitted if they pose no restrictions.
+        Source: Adapted from \cite[Fig.~5]{rar-journal}.
+    }
+    \label{fig:sac-example}
+\end{figure}
+
+\begin{example}{Singular Automaton with Random Clocks}{sac}
+    The \gls{sac} $\SAC$ displayed in \Cref{fig:sac-example} has five locations $\Loc = \{\CurLoc_0, \CurLoc_1, \CurLoc_2, \CurLoc_3, \CurLoc_4\}$, three continuous variables $\Var = \{t,x,y\}$, one random clock $\Lab = \{r\}$, and four jumps, connecting the locations.
+    For $x \in \Var$, $\Flow(\CurLoc_0)_\project{x} = 1$, $\Inv(\CurLoc)_\project{x} = (-\infty,4]$ and for $(\CurLoc_0,\JumpGuard,\JumpReset,\CurLoc_1) \in \Jump$, $\JumpGuard_\project{x} = [4,4]$ and $\JumpReset_\project{x} = \Identity$.
+    There is only one stochastic jump $e \in \Jump$ and it is labeled $\Event(e) = r$.
+\end{example}
+
+\paragraph{Runs of a \gls{sac}}
+A unique evolution of the \gls{sac} $\SAC$ can be expressed via a \emph{(finite) run}.
+The following definitions of and for a (finite) run of $\SAC$ are adapted from the ones for \glspl{rac} given in \cite{rac-jonas}, which itself is adapted from \cite{rar-journal}.
+
+\begin{definition}{Run of a \gls{sac}}{run-of-a-sac}
+    A \emph{(finite) run} of a \gls{sac} $\SAC$ is a finite sequence $\pi = (\sigma_0,a_1,\sigma_1,a_2,\dots,\sigma_n)$ s.t.
+    \begin{enumerate}[label=(\arabic*)]
+        \item $\sigma_i = (\CurLoc_i, \Valuation_i, \ClockDurations_i, \ExpTimeVec_i) \in \StateSetSAC$ for all $i = 0,\dots,n$,\label{def:run:req-states}
+        \item $\sigma_i \OperationSAC{a_{i+1}} \sigma_{i+1}$ for all $i = 0,\dots,n-1$,\label{def:run:req-rules}
+        \item if $a_i = t_i \in \RealPosNums$ is a time step, for any $\sigma_{i-1} \OperationSAC{t} \sigma'_i$ it holds that $t \leq t_i$,\label{def:run:req-maximal}
+        \item if $a_i \in \RealPosNums$ is a time step, then $a_{i+1} \in \Jump$ is a jump for $i = 1,\dots,n-1$,\label{def:run:req-alternating}
+        \item if $a_n \in \RealPosNums$ is a time step, then at least one jump is enabled in $\sigma_n$.\label{def:run:req-enabled}
+    \end{enumerate}
+\end{definition}
+
+The \Crefrange{def:run:req-maximal}{def:run:req-enabled} of \Cref{def:run-of-a-sac} form the \emph{maximality requirement}, where the run may only end with a time step if that time step is maximal or a jump is enabled.
+
+Let $\pi = (\sigma_0,a_1,\sigma_1,a_2,\dots,\sigma_n)$ be a run of $\SAC$.
+The \emph{length} of $\pi$ is $\abs{\pi} = n$.
+The \emph{duration} of $\pi$ is the sum of its time steps $\PathDur(\pi) = \sum_{i=1}^{n} \PathDur(a_i)$, where $\PathDur(t) = t$ for $t \in \RealPosNums$ and $\PathDur(e) = 0$ for $e \in \Jump$.
+It \emph{ends} in $\PathTail(\pi) = \sigma_n$.
+It is \emph{initial} if for $(\CurLoc,\Valuation) = \sigma_0$ it holds that $\Valuation \in \Init(\CurLoc)$.
+The \emph{empty} run is of length 0 and denoted by $\epsilon$. 
+Let $\Paths$ be the \emph{set of all runs} of $\SAC$.
+Furthermore, let $\InitPaths \subseteq \Paths$ be the \emph{set of all initial runs}.
+
+% ASK why do i need nonblocking, timelock and zeno?
+% TODO write about handling timelock and zeno
+
+\paragraph{Nondeterminism}
+When modelling real-world systems with \glspl{sac}, \emph{nondeterminism} can be used, to express uncertainties.
+\gls{sac} exhibit \emph{continuous} nondeterminism in the choice of \emph{initialization}, \emph{time step} and \emph{reset}.
+Additionally, \glspl{sac} exhibit \emph{discrete} nondeterminism in the choice of simultaneously enabled jumps.
+The following definitions are adapted to \glspl{sac} from the ones for \glspl{rac} given in \cite{rac-jonas}.
+
+\begin{definition}{Nondeterministic Choices in a \gls{sac} \cite{rac-jonas}}{nondeterministic-choices-in-a-sac}
+    The \gls{sac} $\SAC$ is nondeterministic in the choice of
+    \begin{enumerate}
+        \item the initial state from
+            \[ \InitChoices = \{(\CurLoc,\Valuation) \in \Loc \times \RealNums^{\ContDimensions} \mid \Valuation \in \Init(\Valuation) \}, \]
+        \item the duration of a time step extending a run $\pi \in \Paths$ from
+            \[ \TimeChoices(\pi) = \{t \in \RealPosNums \mid \exists \sigma' \in \StateSetSAC : (\pi,t,\sigma') \in \Paths\}, \]
+        \item and the jump and reset for a jump in state $\sigma \in \StateSetSAC$ from
+            \[ \JumpChoices(\sigma) = \{(e,\AppliedReset) \in \Jump \times (\RealNums \cup \{\Identity\})^{\ContDimensions} \mid \exists \sigma' \in \StateSetSAC : \sigma \OperationSAC{e,\AppliedReset} \sigma' \}.\]
+    \end{enumerate}
+\end{definition}
+Together, these choices define all possible states a run may begin with and all possible ways a specific run may be extended.
+% MAYBE put in next section
+
+\section{Reachability Probabilities}\label{sec:reachability-probabilities}
+A challenge in the evaluation of \glspl{sac} is their inherent nondeterminism.
+Computers are deterministic and hence, each evaluation method requires a way to handle the nondeterminism.
+This can be done via \emph{schedulers}, which assign a unique extension to every possible run.
+In the \emph{reachability analysis} proposed in \cite{rar-journal} the nondeterminism is handled by evaluating every possible run at once.
+This is done by constructing a \emph{reach tree}, which is geometric \emph{state space representation} of every reachable state of a \gls{sac} within certain bound.
+The intersection with a set of \emph{goal states} yields every combination of expiration times, for which a run ending in these goal states exists.
+This can be done without knowledge of the actual scheduler \cite{rac-jonas}, but it can be computed using \emph{backwards refinement} \cite{rar-journal}.
+
+The main goal of this work is to develop a simulator for \glspl{sac}.
+In simulation, the nondeterminism has to be resolved in real-time.
+Hence, this section introduces schedulers in \Cref{ssec:schedulers}
+The additional goal is to evaluate to what extent analysis techniques for \glspl{sac} aid the efficiency of \glspl{sac} simulation.
+Hence, this section explains reachability analysis in \Cref{ssec:reachability-analysis}.
+For this entire section, assume a \gls{sac} $\SAC = (\SA,\Lab,\Distr,\Event)$ with $\abs{\Lab} = \StocDimensions$ and a $\SA = (\Loc,\Var,\Inv,\Init,\Flow,\Jump)$ with $\abs{\Var} = \ContDimensions$.
+
+\subsection{Schedulers}\label{ssec:schedulers}
+\emph{Schedulers} have previously been used to resolve nondeterminism in different applications \cite{scheduler-hierarchy,restricted-sar-flowpipe,rar-journal}.
+In the context of \glspl{sac}, they are used to resolve the inherent nondeterministic choices defined in \Cref{def:nondeterministic-choices-in-a-sac}.
+With the nondeterminism resolved, reachability probabilities can be computed.
+First, this subsection introduces schedulers as defined in \cite{rac-jonas}.
+Then, maximal reachability probabilities are defined.
+
+\paragraph{Prophetic History-Dependent Schedulers}
+In \cite{rac-jonas}, \emph{prophetic history-dependent} schedulers are used.
+A prophetic scheduler has knowledge about all future expiration times.
+A history-dependent scheduler has access to the run, up to the current state.
+
+Although being unrealistic with respect to the modeled system, ``prophetic schedulers are particularly suitable for worst-case analysis.
+By having complete foresight, they can systematically evaluate the potential outcomes and steer the system towards the most probable paths leading to a given state. 
+This capability is crucial for safety-critical systems where understanding and mitigating worst-case scenarios is essential for ensuring reliability and safety'' \cite{rac-jonas}. 
+
+\Cref{def:scheduler} for prophetic history-dependent schedulers makes use of \emph{prophecies} \cite{rac-jonas}.
+A prophecy is a function $\Prophecy: (\Lab \times \NatNums) \mapsto \RealPosNums$, where $\Prophecy(r,i)$ is the $i$th expiration time of the random clock $r \in \Lab$.
+The \emph{set of all prophecies} for $\SAC$ is $\AllProphecies$.
+
+\begin{definition}{Scheduler \cite{rac-jonas}}{scheduler}
+    A \emph{(prophetic history-dependent) scheduler} $\Scheduler$ for $\SAC$ defines for each prophecy $\Prophecy \in \AllProphecies$ a function $\PropheticScheduler$, 
+    such that for the empty path $\epsilon$, $\PropheticScheduler(\epsilon) \in \InitChoices$ and $\PropheticScheduler(\pi) \in \JumpChoices(\PathTail(\pi)) \cup \TimeChoices(\pi)$ 
+    for every initial run $\pi$ of $\SAC$.
+    Let $\SchedulerClass_\SAC$ be the set of all schedulers for $\SAC$.
+\end{definition}
+
+Resolving the nondeterminism with a scheduler means reducing the number of possible runs.
+This is because only runs, that agree with the operations allowed by the scheduler are possible.
+A scheduler induces a unique run as defined in the following \Cref{def:scheduler-induced-run}.
+
+\begin{definition}{Run induced by Scheduler \cite{rac-jonas}}{scheduler-induced-run}
+    For a \gls{sac} $\SAC$, a scheduler $\Scheduler \in \SchedulerClass_\SAC$, a prophecy $\Prophecy \in \AllProphecies$ and a fixed $n \in \NatNums$,
+    the run of length $n$ induced by $\PropheticScheduler$ in $\SAC$ is the unique initial run $\pi(\SAC,\PropheticScheduler,n) = (\sigma_0,a_1,\dots,a_n,\sigma_n) \in \InitPaths$
+    with $\sigma_0 = \PropheticScheduler(\epsilon)$ and $a_{i+1} = \PropheticScheduler(\sigma_0,a_1,\dots,a_i,\sigma_i)$ for $i = 0,\dots,n-1$.
+\end{definition}
+
+\paragraph{Maximal Reachability Probabilities}
+Following \cite{rac-jonas}, let $L^\GoalSetModifier \subseteq \Loc$ be a set of \emph{goal locations} and $\ValuationSet^\GoalSetModifier \subseteq \mathcal{P}(\RealNums^{\ContDimensions})$ a polyhedron defining the \emph{goal valuations}.
+A state is a \emph{goal state} if its location is a goal location and its valuation a goal valuation.
+Hence, the set of \emph{goal states} is $\GoalStateSetSAC = \{(\CurLoc,\Valuation,\ClockDurations,\ExpTimeVec) \in \StateSetSAC \mid \CurLoc \in L^\GoalSetModifier \land \Valuation \in \ValuationSet^\GoalSetModifier\}$.
+Note, that the goal states are unbounded in the stochastic dimensions.
+
+For a $\TimeBound \in \RealPosNums$, a $JumpBound \in \NatNums$ and $\GoalStateSetSAC \subseteq \StateSetSAC$ the authors of \cite{rac-jonas} further say that $\PropheticScheduler$ reaches $\GoalStateSetSAC$ in $\SAC$ within the time and jump bounds $(\TimeBound,\JumpBound)$, respectively, iff in the run $\pi(\SAC,\PropheticScheduler,n) = \pi = (\sigma_0,a_1,\dots,a_n,\sigma_n) \in \InitPaths$ of length $n$ induced by $\PropheticScheduler$
+(i) the number of occurrences of each random clock does not exceed the jump bound $\JumpBound$ and
+(ii) either $\sigma_n \in \GoalStateSetSAC$ and $\PathDur(\pi) \leq \TimeBound$ or $a_n = t$ is a time step and there exists a $t' \in [0,t']$ such that $(\sigma_0,a_1,\dots,\sigma_{n-1},t'\sigma'_n) \in \InitPaths$, $\sigma'_n \in \GoalStateSetSAC$ and $\PathDur(\pi) - t + t' \leq \TimeBound$.
+
+Restriction~(ii) accounts for goals reached \emph{within} the last time step.
+This is necessary due to the  maximality requirement defined for runs in \Cref{def:run-of-a-sac}.
+
+When the expiration times are determined by a prophecy there is no more stochastic behavior in the semantics of \glspl{sac}.
+The nondeterminism is then resolved by a respective scheduler.
+There will be a scheduler, which does this in a way that it reaches the goal states if they are reachable given that prophecy \cite{rar-journal}.
+It is of interest to find such a maximal scheduler.
+
+\begin{definition}{Prophetic Maximal Reachability Probability \cite{rac-jonas}}{pmrp}
+    Let $\SAC$ be a \gls{sac} with random clocks $\Lab$ and states $\StateSetSAC$.
+    Assume $\GoalStateSetSAC \subseteq \StateSetSAC$, $\TimeBound \in \RealPosNums$ and $\JumpBound \in \NatNums$.
+    For each scheduler $\Scheduler \in \SchedulerClass_\SAC$, let $\AllProphecies \subseteq \RealPosNums^{\StocDimensions \times \JumpBound}$ be the set of all $\JumpBound$-bounded prophecies $\Prophecy$ for which $\PropheticScheduler$ reaches $\GoalStateSetSAC$ in $\SAC$ within bounds $(\TimeBound,\JumpBound)$. 
+    Then, the \emph{prophetic maximum reachability probability} to reach $\GoalStateSetSAC$ in $\SAC$ within bounds $(\TimeBound,\JumpBound)$ is:
+    \[
+        p_\SAC^\mathrm{max}(\GoalStateSetSAC,\TimeBound,\JumpBound) = \max_{\Scheduler \in \SchedulerClass_\SAC} (\int_{\AllProphecies} G(\Scheduler) \, d\Scheduler ),
+    \]
+    where $G(\Scheduler) = \prod_{r \in \Lab} \prod_{i = 0}^{\JumpBound} \Distr(r)(\Scheduler_{r,i})$. 
+\end{definition}
+
+% ASK last line removed: how to handle
+
+\subsection{Reachability Analysis}\label{ssec:reachability-analysis}
+The goal of \emph{reachability analysis} is to compute the prophetic maximal reachability probability defined in \Cref{def:pmrp}.
+This means figuring out, for which expiration times some maximal prophetic scheduler can reach the set of goal states.
+In order to do this, the expiration times are neglected at first and assumed to have support $\RealPosNums$.
+This way paths for all possible expiration times can be analyzed at once.
+However, the random clocks are not reset on stochastic jumps.
+This is because their values need to be preserved in order to be analyzed later.
+
+\paragraph{Unrollment}\label{par:unrollment}
+If a clock ran after it has already expired, its value would not be preserved.
+This issue is solved by a process called \emph{unrollment}.
+The general idea is to create copies of each random clock, where each copy handles the stochastic behavior of each of its expirations. 
+Differing from the operational semantics, a random clock is not reset after a stochastic jump.
+Instead, its duration of enabledness remains unchanged for the remainder of the run.
+This is because there are no further stochastic jumps labeled with that random clock.
+Instead, its stochastic behavior is handled by the copy of the random clock.  
+This way, information about every expiration of random clocks is available in a run.
+The amount of times each random clock is allowed to expire is indicated by the jump bound $\JumpBound$.
+Hence, every random clock is split into $\JumpBound$ ones, representing each expiration.
+Accordingly, the nonstochastic parts of the \gls{sac} are duplicated for each possible permutation of expiration counts of the random clocks.
+These duplicates are then connected accordingly via stochastic edges.
+A formal definition was given in \cite{rar-journal} for \glspl{rac}, which translates to this work's definition of \glspl{sac}.
+This work provides an algorithm for the unrollment in \Cref{alg:unrollment}.
+Note, that the formal definition only allows $\JumpBound$ expirations of all random clocks together.
+
+For a \gls{sac} $\SAC$ with stochastic dimension $\StocDimensions$, the unrolled \gls{sac} $\SAC_{\JumpBound}$ has stochastic dimension $d_r^{\JumpBound} = d_r \cdot \JumpBound$.
+In $\SAC_{\JumpBound}$ no original random clock of $\SAC$ will expire more than $\JumpBound$ times due to the construction of $\SAC_{\JumpBound}$.
+Hence, the unrollment automatically guarantees, that the jump bound $\JumpBound$ is respected.
+Also, $\SAC_{\JumpBound}$ is nonblocking by definition.
+
+
+\paragraph{Tracking Time}
+In order to respect the time bound a special time variable $\TimeVariable$ is introduced into the \gls{sac} $\SAC$ \cite{rac-jonas}.
+This time variable is initialized with zero, grows with rate one and is unbounded.
+Also, it does not affect the enabledness of jumps and is never reset, formally
+\begin{itemize}
+    \item $\forall \CurLoc \in \Loc : \Init(\CurLoc)_{\TimeVariable} = [0,0] \land \Flow(\CurLoc)_{\TimeVariable} = 1 \land \Inv(\CurLoc)_{\TimeVariable} = \RealNums$ and
+    \item $\forall e \in \Jump : \JumpGuard(e)_{\TimeVariable} = \RealNums \land \JumpReset(e)_{\TimeVariable} = \Identity$.
+\end{itemize}
+This time variable is used to guarantee that runs exceeding the time bound $\TimeBound$ are excluded.
+However, this is enforced externally and not by defining respective invariants within $\SAC$.
+Obviously, this increases the stochastic dimension of $\SAC$ by one.
+
+\paragraph{Symbolic State Sets}
+In the reachability analysis of \glspl{sac} multiple states are represented at once using \emph{symbolic state sets} \cite{rac-jonas}.
+Each of these sets is made up of a location and a set of combined valuations for variables and random clocks.
+Hence, the domain of these sets is $\SymbolicStateSet_{\SAC} = \Loc \times \mathcal{P}(\RealNums^d)$ with $d = d_{\ContSubscript} + d_{\StocSubscript}$.
+A symbolic state set $\SymbolicStateSet = (\CurLoc, \ValuationSet) \in \SymbolicStateSet_{\SAC}$ represents the states $\Repr(\SymbolicStateSet) = \{ \DestructedState \in \StateSetSAC \mid (\Valuation,\ClockDurations) \in \ValuationSet \}$.
+As shown later, the valuation sets of all symbolic state sets used in reachability analysis are convex.
+Hence, they can be described by polyhedra in $\mathcal{H}$-representation.
+
+\paragraph{State Set Successors}
+As already stated, in reachability analysis the stochastic behavior of a \gls{sac} is disregarded at first.
+Therefore, let $(\CurLoc,\Valuation,\ClockDurations) \OperationSAC{a} (\CurLoc',\Valuation',\ClockDurations')$ denote $(\CurLoc,\Valuation,\ClockDurations,\ExpTimeVec) \OperationSAC{a} (\CurLoc',\Valuation',\ClockDurations',\ExpTimeVec')$ for some $\ExpTimeVec,\ExpTimeVec' \in \RealPosNums^{\StocDimensions}$.
+The symbolic state sets representing the initial states are $\mathtt{S}_{\SAC}^\mathit{init} = \{ (\CurLoc, \ValuationSet) \in \mathtt{S}_{\SAC} \mid \Inv(\CurLoc) \neq \emptyset \land \ValuationSet = \Inv(\CurLoc) \concatTuple [0,0]^{\StocDimensions} \}$.
+Following \cite{rar-journal} and \cite{rac-jonas}, for a symbolic state set $\SymbolicStateSet = (\CurLoc, \ValuationSet) \in \SymbolicStateSet_{\SAC}$,
+
+\begin{itemize}
+    \item the set of \emph{time successors} is the symbolic state set $T^+(\SymbolicStateSet) = (\CurLoc,\ValuationSet') \in \SymbolicStateSet_{\SAC}$, where $\ValuationSet'$ is a polyhedron with
+    \[ \ValuationSet' = \{ (\Valuation',\ClockDurations') \in \RealNums^d \mid \Valuation'_\project{\TimeVariable} \leq \TimeBound \land \exists (\Valuation,\ClockDurations) \in \ValuationSet, t \in \RealPosNums : (\CurLoc,\Valuation,\ClockDurations) \OperationSAC{t} (\CurLoc,\Valuation',\ClockDurations') \}, \]
+
+    \item the set of \emph{jump successors} for a jump $e \in \Jump$ with $\CurLoc = \JumpSource(e)$ is the symbolic state set $D_e^+(\SymbolicStateSet) = (\JumpTarget(e),\ValuationSet') \in \SymbolicStateSet_{\SAC}$, where $\ValuationSet'$ is a polyhedron with
+    \[ \ValuationSet' = \{ (\Valuation',\ClockDurations') \in \RealNums^d \mid \exists (\Valuation,\ClockDurations) \in \ValuationSet : (\CurLoc,\Valuation,\ClockDurations) \OperationSAC{e} (\JumpTarget(e),\Valuation',\ClockDurations') \}. \]
+\end{itemize}
+
+With time-bounded \emph{flowpipe construction} \cite{ha-definition} a \emph{geometric state space representation} of all reachable states within a time bound can be built.
+Starting with $\SymbolicStateSet_{\SAC}^\mathit{init}$ it iteratively computes time and jump successors.
+
+\paragraph{Reach Trees}
+For a \gls{sac}, the \emph{reach tree} is built upon flowpipe construction.
+It is a tree structure, where each node has a flowpipe segment.
+In its edges it additionally stores the information on which jumps connect different flowpipe segments.
+Also, a jump bound is enforced, which means, that stochastic edges labeled with the same random clock may only be traversed up to jump bound times.
+The resulting reach tree is the \emph{geometric state space representation} of every reachable state from the initial states in a \gls{sac} within a time and jump bound.
+
+\begin{definition}{Reach Tree \cite{rac-jonas}}{reach-tree} % TODO ref in subsec and in chapter 3
+    Let $\UnrolledSAC = (\SA,\Lab,\Distr,\Event)$ be an unrolled \gls{sac} with $\SA = (\Loc,\Var,\Inv,\Init,\Flow,\Jump)$ and $d = \abs{\Var} + \abs{\Lab}$.
+    Assume a location $\CurLoc_0 \in \Loc$ with $\Init(\CurLoc_0) \neq \emptyset$, a goal state set $\GoalStateSet$ of $\UnrolledSAC$, a time bound $\TimeBound \in \RealPosNums$, and a jump bound $\JumpBound \in \NatNums$.
+    A \emph{$(\TimeBound, \JumpBound)$-bounded reach tree} for $\UnrolledSAC$ from $\CurLoc_0$ to $\GoalStateSetSAC$ is an annotated tree $\ReachTree = (\TreeNodes, \TreeEdges)$ with a nonempty finite set of nodes $\TreeNodes \subseteq \NatNums \times (\Loc \times \mathcal{P}(\RealNums^d))$ and a set of edges $\TreeEdges \subseteq \TreeNodes \times \Jump \times \TreeNodes$, such that:
+    \begin{itemize}
+        \item for each $n_1 = (i_1, \SymbolicStateSet_1) \in \TreeNodes$ and $n_2 = (i_2, \SymbolicStateSet_2) \in \TreeNodes \setminus \{n_1\}$ it holds that $i_1 \neq i_2$, and if $(n_1, e, n_2) \in \TreeEdges$ for some $e \in \Jump$ then $i_1 < i_2$;
+        \item there is a root node $\mathit{root} = (i_0, T^+((\CurLoc_0, \Init(\CurLoc_0))))$ with $\mathit{root} \neq n_2$ for all $(n_1, e, n_2) \in \TreeEdges$;
+        \item for all $n \in \TreeNodes \setminus \{\mathit{root}\}$ exactly one $(n_1, e, n_2) \in \TreeEdges$ exists with $n_2 = n$; let $\mathit{parent}(n) = n_1$ and $\mathit{children}(n_1) = \{n_2 \in \TreeNodes \mid \exists e \in \Jump : (n_1, e, n_2) \in \TreeEdges\}$;
+        \item using $\mathit{depth}(\mathit{root}) = 0$ and $\mathit{depth}(n) = \mathit{depth}(\mathit{parent}(n)) + 1$ for all $n \in \TreeNodes \setminus \{\mathit{root}\}$, it is required for each $n_1 = (i_1, \SymbolicStateSet_1) \in \TreeNodes$ with $\SymbolicStateSet_1 = (\CurLoc_1, \ValuationSet_1)$ that:
+        \begin{itemize}
+            \item if $\mathit{depth}(n_1) = \JumpBound$ then $\mathit{children}(n_1) = \emptyset$ and
+            \item otherwise, for each $e \in \Jump$:
+            \begin{itemize}
+                \item if $\JumpSource(e) = \CurLoc_1$ and $T^+(D^+_{e}(\SymbolicStateSet_1)) = (\CurLoc_2, \ValuationSet_2)$ with $\ValuationSet_2 \neq \emptyset$, then there is a unique $(n_1, e, n_2) \in \TreeEdges$ with $n_2 = (i_2, (\CurLoc_2, \ValuationSet_2))$, and for all $(n_1, e', n'_2) \in \TreeEdges \setminus \{(n_1, e, n_2)\}$ it holds that $e \neq e'$ and
+                \item otherwise, $e \neq e'$ for all $(n_1, e', n_2) \in \TreeEdges$.
+            \end{itemize}
+        \end{itemize}
+    \end{itemize}
+\end{definition}
+
+Recall the definition of the goal states in \Cref{ssec:schedulers}.
+The following definitions are derived from \cite{rar-journal} and \cite{rac-jonas}.
+Let $\ReachTree = (\TreeNodes, \TreeEdges)$ be some reach tree.
+The \emph{goal nodes} are the indices of the nodes with a flowpipe segment that intersects the goal states, formally $\GoalNodes = \{ i \in \NatNums \mid (i,  \SymbolicStateSet_i) \in \TreeNodes \land \Repr(\SymbolicStateSet_i) \cap \GoalStateSet \neq \emptyset \}$.
+Hereby, for a goal node $i \in \GoalNodes$ with $(i,(\CurLoc_i,\ValuationSet_i)) \in \TreeNodes$, the respective \emph{goal valuations} are $\ValuationSet_i^{\GoalSetModifier} = \GoalVals_i \cap \ValuationSet$.
+Note, that all $\ValuationSet_i^\GoalSetModifier$ are convex as they are the intersection of two convex sets.
+The set of \emph{reachable goal states} is defined as $\StateSet^\GoalSetModifier_\mathit{reach} = \{ (\CurLoc_i, \Valuation^\GoalSetModifier_i) \mid i \in \GoalNodes \}$.
+Technically, a reach tree can be generated for every initial location.
+Then, the set of reachable goal states can be obtained by uniting the ones for each reach tree.
+Without loss of generality in this work only one initial location is assumed.
+\Cref{ex:reach-tree} shows the flowpipe and reach tree for the \gls{sac} in \Cref{fig:sac-example}.
+
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/running-example/flowpipe}
+        \caption{Flowpipe and goal.}
+        \label{fig:graphical-flowpipe}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/running-example/reach-tree}
+        \caption{Reach tree.}
+        \label{fig:graphical-reach-tree}
+    \end{subfigure}
+    \caption[Flowpipe and reach tree example]{
+        The flowpipe and goal (a) in the dimensions $x,y \in \Var$ for the \gls{sac} $\SAC$ in \Cref{fig:sac-example} with the corresponding reach tree (b).
+        The color of each reach tree node matches its flowpipe segment.
+        The goal states are colored yellow.
+        Source: Adapted from \cite[Fig.~13]{rar-journal}.
+    }
+    \label{fig:graphical-flowpipe-and-reach-tree}
+\end{figure}
+
+\begin{example}{Flowpipe and Reach Tree}{reach-tree}
+    \Cref{fig:graphical-flowpipe-and-reach-tree} shows reach tree and flowpipe for the \gls{sac} $\SAC$ described in \Cref{ex:sac} from the running example in \cite{rar-journal}.
+    The color of the reach tree nodes matches their respective flowpipe segment displayed in the dimensions of $x,y \in \Var$.
+    For simplicity, the time dimension is omitted.
+    The goal states are indicated in yellow with $\GoalStateSetSAC = \{(\CurLoc, \Valuation) \in \StateSpaceSAC \mid \Valuation_\project{x} \in [8,10] \land \Valuation_\project{y} \in [10,11] \}$.
+    Assume the index of each reach tree node to match the subscript of its location.
+    Then, the goal nodes are $\GoalNodes = \{2,4\}$ and the respective goal valuations $\StateSet^{\GoalSetModifier}_\mathit{reach} = \{(\CurLoc_2,\ValuationSet_2^\GoalSetModifier), (\CurLoc_4,\ValuationSet_4^\GoalSetModifier)\}$ with
+    \begin{itemize}
+        \item $\ValuationSet_2^\GoalSetModifier = \{ \Valuation \in \RealNums^3 \mid \Valuation_\project{x} \leq 10 \land \Valuation_\project{y} \leq 8 \land \Valuation_\project{y} - 0.5 \cdot \Valuation_\project{x} \leq 3.5 \land \Valuation_\project{r} = [1,3]\}$ and
+        \item $\ValuationSet_4^\GoalSetModifier = \{ \Valuation \in \RealNums^3 \mid \Valuation_\project{x} \in [8,10] \land \Valuation_\project{y} \in [10,11] \land \Valuation_\project{r} = 3\}$.
+    \end{itemize}
+\end{example}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/sac/CAR.png}
+    \caption[Runtimes of reachability analysis]{
+        Runtimes of the different steps of the reachability analysis of two case studies (CAR ABC and EBIKE), each with a singular (S) and rectangular (R) variant.
+        The analyses are displayed with ($\mathcal{P}_{\leftrightarrow}$) and without backwards refinement ($\mathcal{P}_{\rightarrow}$).
+        Source: \cite[Fig.~18]{rar-journal}.
+    }
+    \label{fig:runtime-flowpipe-backwards-refinement}
+\end{figure}
+
+\paragraph{Further Steps}
+The reachable goal states define all possible expiration times for which some maximal prophetic scheduler can reach a goal state in a process called \emph{extraction}.
+Based on this information, the maximal prophetic reachability probabilities can be computed for example by utilizing \emph{multidimensional Monte Carlo integration}. % TODO fact check monte carlo
+As shown in \cite{rac-jonas}, these probabilities can be computed without knowledge about the actual scheduler.
+
+In order to find this scheduler, further steps are required, which in \cite{rar-journal} is \emph{backwards-refinement}.
+This process is similar to the forward flowpipe analysis.
+Starting with the reachable goal states, it iterates the flowpipe backwards and computes traces, which lead to these states. % TODO check
+
+\Cref{fig:runtime-flowpipe-backwards-refinement} shows the runtimes of the processes described in this subsection for the \emph{CAR} case study in \cite{rar-journal}.
+Flowpipe construction and refinement make up the biggest part of the runtime.
+The computation times of integration are negligible.
+
+\section{Simulation}\label{sec:simulation}
+This work aims to create a simulator for \glspl{sac}.
+Simulation is an important alternative approach to analysis.
+This is, because it enables quick investigation of the underlying system, which streamlines the development of hybrid systems \cite{what-is-simulation}.
+
+Simulation is commonly employed for the evaluation of \glspl{des}.
+Once a \gls{des} is initialized, deterministic events occur after certain time steps.
+The simulation computes these events, identifies the next one and progresses, based on that event.
+A \gls{sac}, however, is not a \gls{des}.
+This is, because it contains continuous nondeterminism, as explained in \Cref{def:nondeterministic-choices-in-a-sac}.
+By resolving the nondeterminism with a scheduler as defined in \Cref{def:scheduler}, single, discrete events remain.
+As already explained, it is desirable to compute \emph{maximal} reachability probabilities. % MAYBE probabilistic schedulers
+This requires a maximizing scheduler, which can be approximated via \emph{Q-learning}.
+Given a \emph{state} of the underlying model, the agent learns to take \emph{actions}, which lead to the model reaching a desired state.
+However, for this to work, the agent's state and actions space need to be finite \cite{q-learning}.
+For \glspl{sac}, both state and action space are continuous.
+Hence, \emph{discretization} is employed to enable the usage of Q-learning.
+Recently, symbolic state space representations have been used, to increase the efficiency of simulation \cite{plt-simulation}.
+Hence, this section gives a short summary of their methodology.
+
+First, in \Cref{ssec:des}, \glspl{des} are introduced.
+Then, Q-learning is explained in \Cref{ssec:q-learning}.
+Afterwards, different, existing discretization techniques are presented in \Cref{ssec:discretization}.
+Finally, in \Cref{ssec:state-representations}, a summary of the recent success of leveraging analytical tools is given.
+
+\subsection{Discrete Event Systems}\label{ssec:des}
+\glspl{des} are dynamic systems whose behavior is characterized by the occurrence of discrete events over time.  
+Each event represents an instantaneous change in the system state, while the system remains unchanged between two events.  
+\glspl{des} have previously been studied in many fields, including in the field of \emph{Stochastic Hybrid Systems (SHA)} \cite{optimal-q-learning, confidence-intervals, non-linear-hpngs}.
+Simulation provides a practical and efficient way to analyze the evolution of such systems without requiring an analytical model.
+
+\paragraph{Discrete Event Simulation}
+In simulation, a distinction is made between \emph{time-driven} and \emph{event-driven} approaches.  
+A time-driven simulation advances time in fixed increments and updates the system state at each step, even if no event occurs.  
+In contrast, an event-driven simulation progresses the simulation clock directly to the time of the next scheduled event.  
+This avoids unnecessary intermediate steps and significantly improves efficiency, since computation only occurs when the system state actually changes.
+
+\begin{algorithm}[t]
+    \caption{Event-based simulation loop}\label{alg:discrete-event-simulation}
+    \begin{algorithmic}[1]
+        \State $(\mathit{state}, \mathit{finished}) \gets \mathtt{initialize}()$
+        \While{$\neg \mathit{finished}$}
+            \State $\mathit{event} \gets \mathtt{getNextEvent}(\mathit{state})$
+            \State $(\mathit{state}, \mathit{finished}) \gets \mathtt{progress}(\mathit{state}, \mathit{event})$
+        \EndWhile
+    \end{algorithmic}
+\end{algorithm}
+
+\Cref{alg:discrete-event-simulation} shows the general approach of an event-based simulation.
+First, the state of the \gls{des} is initialized.
+Then, the event loop is executed until the \gls{des} reaches a final state ($\mathit{finished}$).
+Hereby, the next event with the smallest time step is identified and applied to the state.
+
+\paragraph{Continuous Dynamics}
+\glspl{des} are defined by discrete events.
+Still, a system may exhibit continuous behavior between those events.  
+For example, a variable may evolve with some rate, until the next event \cite{confidence-intervals}.
+At that event, the rate may discretely change.
+In fact, discrete event simulation has already been used for \glspl{des}, where continuous behavior is defined by ordinary differential equations \cite{non-linear-hpngs}.
+As long as continuous changes are only evaluated at event times, the system can still be simulated efficiently using the event-based paradigm.
+Hence, the continuous dynamics of \glspl{sac} are perfectly valid in \glspl{des}.
+
+\subsection{Q-Learning}\label{ssec:q-learning}
+In this work, \emph{Q-learning} is used to resolve the inherent nondeterminism of \glspl{sac} during simulation.
+Q-learning is a well known type of \emph{reinforcement learning}.
+The core idea is, to train an \emph{agent} such that it chooses an optimal \emph{action} for a given \emph{state}.
+This is done by assigning a \emph{reward} to each state.
+The agent's decisions evolve over time to maximize the accumulated rewards.
+The algorithm is \emph{model-free}, meaning it can be applied to any environment expressible by states, actions and rewards.
+Q-learning converges to optimal decisions as shown in \cite{q-learning-converges}.
+In this subsection, Q-learning is formally defined and the impact of its hyperparameters explained.
+
+\paragraph{Formalism}
+A Q-learning agent learns a Q-table $\QTable: \QStateSpace \times \QActionSpace \mapsto \RealNums$.
+The state space of the environment is $\QStateSpace$ and action space.
+Initially, every entry in the Q-table is 0.
+However, the table is updated iteratively with each training run.
+Such a training run is called an \emph{episode}.
+That is the simulation of the environment, where in each state an action is selected to progress the state until a terminal state is reached.
+The agent tries to maximize the accumulated reward in each episode defined by the \emph{reward function} $\QRewardFunction: \mathcal{S} \mapsto \RealNums$.
+In a state $s \in \QStateSpace$ the best valued action $\argmax_{a} \QTable(s,a)$ is chosen and the next state $s' \in \QStateSpace$ computed.
+Then, the respective value is adjusted based on the update function
+\begin{equation*}
+    \QTable(s,a) = (1 - \alpha) \cdot \QTable(s,a) + \alpha [\QRewardFunction(s') + \gamma \max_{a'}\QTable(s',a')].
+    \label{eq:q-learning}
+\end{equation*}
+Hereby, the \emph{learning rate} $\alpha \in [0,1]$ controls to what extent new information overwrites old one.
+Fine-tuning this value is a trade-off between speed of convergence and stability.
+With higher values the algorithm converges faster but is more prone to learning local optima.
+The \emph{discount factor} $\gamma \in [0,1]$ indicates how much the algorithm values future rewards compared to immediate ones.
+Lower values are used for problems, where immediate decision-making is important, and higher ones for problems, where long term goals are important such as Chess.
+
+\paragraph{Random Exploration} % TODO learning and local optima
+There is one more hyperparameter often used in Q-learning, the \emph{exploration rate} $\epsilon$.
+With a probability of $\epsilon$ a random action is selected instead of the one with the maximum q-value.
+Thus, every action will be sampled infinitely often assuming an infinite number of episodes, which ensures the convergence to the optimal action-value function \cite{optimal-q-learning}.
+Sometimes, $\epsilon$ is not fixed but, degraded with some rate or value $\epsilon_\mathit{deg}$ after each episode, while never falling below a threshold $\epsilon_\mathit{min}$.
+
+\subsection{Discretization}\label{ssec:discretization} % TODO reference literature and use equation environments
+The standard Q-learning algorithm requires the state and action spaces to be finite~\cite{q-learning}.
+However, in the case of \glspl{sac}, these spaces are continuous.
+This represents a challenge, which can be overcome by \emph{discretization}.
+Hereby, a continuous space is approximated by a finite set of representative values.
+
+In \cite{optimal-q-learning}, it was shown, that the state space of \emph{Stochastic Hybrid Models (SHM)} is closed, considering time bound evolution.
+Their logic translates to \glspl{sac} as presented later in \Cref{ssec:discretizing-states-and-runs-of-sac}.
+For now, consider $S \subset \RealNums^d$ with $d \in \NatNums$ to be some closed, continuous space.
+
+This subsection presents two established discretization methods, on which this work builds upon.
+Both methods require the continuous space to be closed and are based on discretization parameters.
+The fine-tuning of these, is based on a trade-off between accuracy and performance as explained in the end.
+
+\paragraph{Granularity Based}
+This method employs a uniform \emph{granularity} $\Granularity \in \RealNums_{>0}$.
+The discretized space only contains multiples of $\Granularity$.
+Hence, the corresponding discretized space is
+\begin{equation*}
+    \hat{S}_{\Granularity} = \{ \DiscUniform{x} \mid x \in S  \}.
+    \label{eq:granularity-based-discretization}
+\end{equation*}
+The space is discretized into fixed size boxes represented by a point each.
+The amount of boxes depends on the size of the continuous space.
+In this work $\Granularity$ is overloaded to $\Granularity: \RealNums^d \mapsto \RealNums^d$ with $\Granularity(x) = \DiscUniform{x}$.
+$\hat{S}_{\Granularity}$ is finite, because $S$ is closed and $\hat{S}_{\Granularity}$ is discrete.
+
+\paragraph{Amount Based}
+This method discretizes each dimension into a fixed amount of intervals and is based on the one proposed in \cite{optimal-q-learning}.
+For each dimension $i \in \{1,\dots,d\}$, the respective value $x_i$ for all points $x \in S$ falls into some interval $x_i \in [a_i,b_i]$ of width $w_i = b_i - a_i$.
+Each of those intervals is divided into $n \in \NatNums_{\geq 1}$ half open subintervals $[a_i + \tfrac{w_i}{n} \cdot j, a_i + \tfrac{w_i}{n} \cdot (j + 1)]$ for $j = 0,\dots,n-1$.
+Hereby, for $j = n-1$ the upper bound is closed, in order to include $b_i$.
+Each of these intervals is represented by its infimum.
+Hence, the corresponding discretized space is the Cartesian product over these representative values
+\begin{equation*}
+    \hat{S}_{n} = \prod_{i = 1}^{d} \{ a_i + \tfrac{w_i}{n} \mid \exists j \in \{0,\dots,n-1\} \}.
+    \label{eq:amount-based-discretization}
+\end{equation*}
+The space is discretized into a fixed amount of boxes represented by a point each.
+The size of each box depends on the size of the continuous space.
+As $S$ is closed and $\hat{S}_{n}$ is discrete, $\hat{S}_{n}$ is finite.
+
+\paragraph{Parameter Selection}
+For both methods, the choice of their respective discretization parameter ($\Granularity$ or $n$) depends on the specific use case.
+It is a trade-off between accuracy and efficiency.
+With smaller boxes, the accuracy increases, but the efficiency is lowered.
+In the context of Q-learning, more precise decisions are possible, but more training episodes are required to sufficiently explore the state and action space.
+Both methods can be extended to support individual values of their respective parameters ($\Granularity$,$n$) for each dimension.
+In fact, this has been proposed for the amount based discretization in \cite{optimal-q-learning}.
+Without loss of generality, this work assumes a uniform $\Granularity$ and a uniform $n$ for each dimension.
+
+\subsection{Leveraging State Space Representations}\label{ssec:state-representations} % TODO shrink down content from git history
+Recently, a paper has been published, which proposed leveraging the \gls{plt} to improve the efficiency of simulating \glspl{hpng}. 
+\glspl{hpng} represent another formalism to model stochastic hybrid systems.
+The \gls{plt} is a state space representation for a \gls{hpng}.
+One goal of this work is to evaluate to what extent these results translate to \glspl{sac} and reach trees.
+This subsection is based on \cite{plt-simulation}.
+First, \glspl{hpng} are introduced.
+Then, their inherent events are explained.
+Finally, it is shown how the \gls{plt} is constructed on that basis.
+
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures/hpng/hpng.png}
+    \caption[Example \glsentryshort{hpng}]{
+        \acrshort{hpng} modeling a water tank. 
+        Source: \cite{plt-simulation} with own \ulcolor{red}{annotations}.
+    }
+    \label{fig:hpng-example}
+\end{figure}
+
+\paragraph{Hybrid Petri-nets with General Transitions}
+\glspl{hpng} represent another formalism to model real-world hybrid systems with stochastic behavior.
+In \Cref{fig:hpng-example}, an example \gls{hpng} is displayed.
+Each \emph{discrete place} holds tokens.
+When an \emph{immediate}, \emph{deterministic}, or \emph{general transition} fires, the amount and distribution of tokens changes, according to the interconnecting \emph{discrete arcs}.
+Immediate transitions fire, as soon as it becomes \emph{enabled} (see \cite{plt-simulation}).
+Deterministic/general transitions fire, as soon as they have been enabled for a deterministic/generally distributed amount of time. 
+Each \emph{continuous place} holds a positive level of fluid, which is potentially upper bounded.
+The amount changes according to the \emph{continuous transitions} and the interconnecting \emph{continuous arcs}.
+These increase the level of non-full places and decrease it for non-empty places.
+\emph{Test} and \emph{inhibitor arcs} connect places to transitions, which become enabled or disabled depending on the attached condition for the place.
+The initial state of a \gls{hpng} is determined by a \emph{unique initial marking}.
+
+\glspl{hpng} have discrete, continuous and stochastic variables, just like \glspl{sac}.
+Also, they exhibit discrete nondeterminism in the choice between two simultaneously firing transitions.
+However, since they do not exhibit continuous nondeterminism, \glspl{hpng} are less expressive than \glspl{sac}.
+In fact, it has been shown, that a \gls{hpng} can be transformed into a \gls{sac} with \emph{urgent} jumps \cite{hpng-to-sar}.
+Urgent jumps have to be taken as soon as they become enabled, which prevents continuous nondeterminism in the jump choices.
+
+\paragraph{Events in \glspl{hpng}}
+Unlike \glspl{sac}, \glspl{hpng} are \glspl{des}.
+Hence, discrete event simulation can be applied.
+There are three types of events in \glspl{hpng}:
+\begin{enumerate}
+    \item A transition fires and changes the discrete marking.
+    \item A continuous place becomes empty or full.
+    \item The condition of a test or inhibitor arc becomes or stops being fulfilled.
+\end{enumerate}
+Each event changes the behavior of the \gls{hpng}.
+There is a nondeterministic conflict between events that occur simultaneously.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/hpng/plt-detail.png}
+    \caption[Example \glsentryshort{plt}]{
+        Detailed illustration of a part of the \acrshort{plt} for the \acrshort{hpng} in \Cref{fig:hpng-example}.
+        Source: \cite{plt-simulation} with own annotations in \ulcolor{red}{red}.
+    }
+    \label{fig:plt-example}
+\end{figure}
+
+\paragraph{Parametric Location Tree}
+As the name suggests, the \gls{plt} is a tree structure.
+\Cref{fig:plt-example} shows a detailed view of a part of the \gls{plt} for the \gls{hpng} in \Cref{fig:hpng-example}.
+The nodes of the \gls{plt} are \emph{parametric locations}, which are connected via edges.
+Each parametric location expresses the state of the \gls{hpng} and its entry time as functions over the stochastic variables.
+Additionally, it contains restrictions for the possible values of said expiration times.
+The children of each parametric location correspond to the possible discrete events in the states, described by the parametric location.
+In the example, parametric location $\Lambda_1$ is reached from $\Lambda_0$ via the firing of the general transition $T^G_\mathit{stop}$.
+Also, there is a nondeterministic conflict in the decision between $\Lambda_5$ and $\Lambda_6$.
+Each \gls{plt} is generated up to some time bound.
+There are two advantages of simulating on the \gls{plt}, instead of simulating on the \gls{hpng} directly.
+\begin{enumerate}
+    \item Events do not have to be computed in every simulation run, as they are embedded into the \gls{plt}.
+        This results in a more efficient simulation.
+    \item The information in the \gls{plt} can be used to pre-check and reduce the \gls{plt} before simulation.
+        This allows paths that are irrelevant for the evaluation to be aborted prematurely during simulation.
+        This results in a more efficient simulation.
+\end{enumerate}
+
+The \Crefrange{fig:full-plt-example}{fig:reduced-plt-example} show how a \gls{plt} is labeled and reduced based on the \emph{Signal Temporal Logic (STL)} property $\mathit{tt} \UntilOperator{5} \neg (x \leq 5)$.
+A detailed explanation is given in \cite{plt-simulation}.
+In this work, it is evaluated, whether these advantages translate to \glspl{sac} and reach trees.
+
+
+\ifSubfilesClassLoaded{\printbibliography}
+
+\end{document}

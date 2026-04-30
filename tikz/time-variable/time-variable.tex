@@ -1,0 +1,39 @@
+\documentclass[tikz]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{filecontents*}{timevariable.csv}
+t,with,without
+7,2599,2366
+8,2962,2701
+9,3205,3220
+10,3907,3811
+11,4294,4072
+12,4447,4535
+14,5234,4831
+16,5585,5478
+18,5689,5497
+20,5809,5897
+\end{filecontents*}
+
+\begin{document}
+\begin{tikzpicture}
+
+    \begin{axis}[
+        ybar,
+        xlabel={$T_\mathit{max}$},
+        ylabel={ns per run},
+        ymajorgrids=true,
+        symbolic x coords={7,8,9,10,11,12,14,16,18,20},
+        xtick=data,
+        width=15cm,
+        height=6cm,
+        legend entries={with $t$, without $t$},
+        legend pos={north west}
+    ]
+        \addplot table[x=t, y=with, col sep=comma] {timevariable.csv};
+        \addplot table[x=t, y=without, col sep=comma] {timevariable.csv};
+    \end{axis}
+
+\end{tikzpicture}
+\end{document}

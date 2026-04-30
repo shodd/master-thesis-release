@@ -1,0 +1,103 @@
+\documentclass[tikz]{standalone}
+
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta} % for better arrow tips
+
+
+\begin{document}
+\begin{tikzpicture}[
+    every node/.style={font=\footnotesize, align=center},
+    segment/.style={draw=black, line width=1pt, rectangle, rounded corners, inner sep=6pt, align=center},
+    arrow/.style={->, >=Stealth, thick, shorten >=2pt} % custom arrow style
+]
+    \node[segment, name=n0] at (0,0) {
+        $n0$\hspace{10pt}$\ell_\mathit{open}^\mathit{rain}$\\
+        \\
+        $\begin{aligned}
+            -t + v &\leq 0\\
+            t - v &\leq 0\\
+            - v + r &\leq 0\\
+            v - r &\leq 0\\
+            - x + r &\leq -1\\ 
+            x - r &\leq 1 \\
+            - r &\leq 0 \\
+            v &\leq 3
+        \end{aligned}$
+    };
+
+    \node[segment, name=n1] at (0,-5) {
+        $n1$\hspace{10pt}$\ell_\mathit{open}^\mathit{sunny}$\\
+        \\
+        $\begin{aligned}
+            - t + v &\leq 0\\
+            t - v &\leq 0\\
+            - x - v + 2r &\leq -1\\
+            x + v - 2r &\leq 1\\
+            - v + r &\leq 0\\
+             - 5r &\leq 0\\
+            v &\leq 3
+        \end{aligned}$
+    };
+
+    \node[segment, name=n4] at (4,-2) {
+        $n4$\hspace{10pt}$\ell_\mathit{closed}^\mathit{rain}$\\
+        \\
+        $\begin{aligned}
+            - 3t + \tfrac{3}{2}x + v &\leq 0\\
+            3t - \tfrac{3}{2}x - v &\leq 0\\
+             - \tfrac{1}{2}x - \tfrac{1}{3}v + r &\leq 0\\
+            \tfrac{1}{2}x + \tfrac{1}{3}v - r &\leq 0\\
+             - \tfrac{1}{3}v &\leq -1\\
+            \tfrac{1}{3}v &\leq 1\\
+             - \tfrac{1}{3}r &\leq -1\\
+            t &\leq 5
+        \end{aligned}$
+    };
+
+    \node[segment, name=n5] at (8,-4) {
+        $n5$\hspace{10pt}$\ell_\mathit{closed}^\mathit{sunny}$\\
+        \\
+        $\begin{aligned}
+             - \tfrac{1}{2}x - \tfrac{1}{3}v + r &\leq 0\\
+            \tfrac{1}{2}x + \tfrac{1}{3}v - r &\leq 0\\
+             - \tfrac{1}{3}v &\leq -1\\
+            \tfrac{1}{3}v &\leq 1\\
+             - 2t + 2r &\leq 0\\
+             - 5r &\leq -15\\
+            t &\leq 5
+        \end{aligned}$
+    };
+
+    \node[segment, name=n6] at (-4,-2) {
+        $n6$\hspace{10pt}$\ell_\mathit{open}^\mathit{rain}$\\
+        \\
+        $\begin{aligned}
+             - 4t + 3x + v &\leq 0\\
+            4t - 3x - v &\leq 0\\
+             - \tfrac{3}{4}x - \tfrac{1}{4}v + r &\leq 0\\
+            \tfrac{3}{4}x + \tfrac{1}{4}v - r &\leq 0\\
+            \tfrac{1}{3}v - \tfrac{1}{3}r &\leq -1\\
+             - \tfrac{1}{3}v + \tfrac{1}{3}r &\leq 1\\
+             - \tfrac{1}{3}r &\leq -1\\
+            t &\leq 5
+        \end{aligned}$
+    };
+
+    \node[segment, name=n2] at (-1,-8.5) {$n2$\hspace{10pt}$\ell_\mathit{open}^\mathit{sunny}$\\\\\dots};
+    \node[segment, name=n3] at (1,-8.5) {$n3$\hspace{10pt}$\ell_\mathit{closed}^\mathit{sunny}$\\\\\dots};
+
+    \node[segment, name=n7] at (-4,-6.5) {$n7$\hspace{10pt}$\ell_\mathit{open}^\mathit{sunny}$\\\\\dots};
+
+
+    \draw[arrow] (n0) -- node[midway, right] {$r$} (n1);
+    \draw[arrow] (n0) -- (n4);
+    \draw[arrow] (n0) -- (n6);
+
+    \draw[arrow] (n1) -- (n2);
+    \draw[arrow] (n1) -- (n3);
+    
+    \draw[arrow] (n4) -- node[midway, sloped, above] {$r$} (n5);
+
+    \draw[arrow] (n6) -- node[midway, right] {$r$} (n7);
+\end{tikzpicture}
+\end{document}

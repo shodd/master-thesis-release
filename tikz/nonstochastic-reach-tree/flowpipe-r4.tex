@@ -1,0 +1,243 @@
+\documentclass[tikz]{standalone}
+
+\usetikzlibrary{arrows,automata,backgrounds,positioning,intersections,shapes,decorations.pathreplacing,positioning, patterns,calc,patterns.meta}
+\usepackage[nointegrals]{wasysym}
+\usepackage{tkz-euclide}
+\usepackage{subcaption}
+%\captionsetup[sub]{margin=0pt}
+\usepackage{graphicx}
+\usepackage{xspace}
+\usepackage{pgfplots}
+\pgfplotsset{compat=newest}
+\usepgfplotslibrary{fillbetween}
+\usepackage{nicefrac}
+
+\begin{document}
+
+\definecolor{solBase01}{RGB}{88 110 117}
+\definecolor{mainColor}{named}{solBase01}
+
+\definecolor{solMagenta}{RGB}{211  54 130}
+\definecolor{color2}{named}{solMagenta}
+\definecolor{solGreen}{RGB}{133 153   0}
+\definecolor{color3}{named}{solGreen}
+\definecolor{solYellow}{RGB}{181 137   0}
+\definecolor{color4}{named}{solYellow}
+
+% \definecolor{solCyan}{RGB}{42 161 152}
+% \definecolor{color5}{named}{solCyan}
+
+\definecolor{solBlue}{RGB}{38 139 210}
+\definecolor{color6}{named}{solBlue}
+
+\definecolor{dartmouthgreen}{rgb}{0.05, 0.5, 0.06}
+%\colorlet{darkgreen}{color3!40!black}
+\definecolor{color5}{named}{dartmouthgreen}
+
+\definecolor{davysgrey}{rgb}{0.33, 0.33, 0.33}
+\definecolor{boxcolor}{named}{color4}
+
+\definecolor{fancyblue}{rgb}{0.01, 0.28, 1.0}
+
+\definecolor{cinitloc}{named}{mainColor}
+\definecolor{cpath1light}{named}{color6}
+\definecolor{cpath1dark}{named}{fancyblue}
+\definecolor{cpath2light}{named}{color3}
+\definecolor{cpath2dark}{named}{color5}
+
+\tikzstyle{initloc}=[cinitloc]
+\tikzstyle{path1start}=[cpath1light,densely dotted]
+\tikzstyle{path1end}=[cpath1dark]
+\tikzstyle{path2start}=[cpath2light,dotted]
+\tikzstyle{path2end}=[cpath2dark]
+
+\tikzstyle{filling}=[very thick, fill, fill opacity = 0.2]
+\tikzstyle{cone}=[draw = none, fill, fill opacity = 0.2]
+\tikzstyle{border}=[very thick, line join = round]
+\tikzstyle{guard}=[fill opacity=0.1]
+\tikzstyle{guardticks}=[color3]
+\tikzstyle{init}=[border, mainColor, line join = round]
+
+
+
+
+\begin{tikzpicture}[
+%framed,
+baseline,remember picture,
+font=\footnotesize, 
+tick/.style={fill=white,font= \scriptsize}
+%scale=0.8
+%scale=1.075
+]
+
+%\draw[step=0.5, gray!80!white,thin] (-0.25,-0.25) grid (2,2);
+%\useasboundingbox (-0.25,-0.25) rectangle (3.25,3.35);
+\useasboundingbox (-0.75,-0.375) rectangle (3,3.4);
+%\draw[darkgreen] (-0.75,-0.375) rectangle (3,3.4);
+%\useasboundingbox (-0.25,0) rectangle (3,3.4);
+%\draw[darkgreen] (-0.25,0) rectangle (3,3.4);
+
+% --- AXIS ---
+\node (ursprung) at (0,0) {};
+\draw[help lines, lightgray, xstep=0.25, ystep=0.25] ($(ursprung)-(0.125,0.125)$) grid (2.875, 3.125);
+\node[fill=white] (y) at (0,3) {$y$};
+\node[fill=white] (x) at (2.75,0) {$x$};
+
+\foreach \y in {2,4,...,10}  {
+    \node[tick] (\y) at (-0.25,0.25*\y) {$\y$}; 
+    \draw (-0.05,0.25*\y)--(+0.05,0.25*\y);
+}
+\foreach \x in {2,4,...,8}  {
+    \node[tick] (\x) at (0.25*\x,-0.25) {$\x$}; 
+    \draw (0.25*\x,-0.05)--(0.25*\x,+0.05);
+}
+
+
+\draw[-latex,thick] ($(ursprung)-(0,0.125)$) to (y);
+\draw[-latex,thick] ($(ursprung)-(0.125,0)$) to (x);
+
+ % x axis
+ % \node[below] at(1.25,0) {\scriptsize$5$};
+ % \node[below] at(2.5,0) {\scriptsize$10$};
+ % ticks relevant for the automaton
+%  %\node[below] at(0.25,0) {\scriptsize$1$};
+%  \node[below] at(0.5,0) {\scriptsize$2$};
+%  \node[below] at(1,0) {\scriptsize$4$};
+%  \node[below] at(1.5,0) {\scriptsize$6$};
+%  \node[below] at(2,0) {\scriptsize$8$};
+%  \node[below] at(2.5,0) {\scriptsize$10$};
+
+%  % y axis
+% % \node[left] at(0,1.25) {\scriptsize$5$};
+% % \node[left] at(0,2.5) {\scriptsize$10$};
+%  % ticks relevant for the automaton 
+%  %\node[left] at(0,0.25) {\scriptsize$1$};
+%  %\node[left] at(0,0.75) {\scriptsize$3$};
+%  %\node[left] at(0,1.75) {\scriptsize$7$};
+%  %\node[left] at(0,2) {\scriptsize$8$};
+%  %\node[left] at(0,2.5) {\scriptsize$10$};
+%  %\node[left] at(0,2.75) {\scriptsize$11$};
+%  \node[left] at(0,0.5) {\scriptsize$2$};
+%  \node[left] at(0,1) {\scriptsize$4$};
+%  \node[left] at(0,1.5) {\scriptsize$6$};
+%  \node[left] at(0,2) {\scriptsize$8$};
+%  \node[left] at(0,2.5) {\scriptsize$10$};
+%  %\node[left] at(0,2.75) {\scriptsize$11$};
+
+ % optinal x / y neben der Axis
+%\draw[-latex,thick] ($(ursprung)-(0,0.125)$) to node[left,pos=1]{$y$} (y);
+%\draw[-latex,thick] ($(ursprung)-(0.125,0)$) to node[below,pos=1]{$x$} (x);
+
+
+%\draw[step=0.125, green!80!white,thin] (-0.5,-0.5) grid (3,3);
+%\draw[step=0.25, gray!80!white,thin] (-0.5,-0.5) grid (3,3);
+
+%coordinate axes
+%\draw[gray,-latex'] (-0.2,0)--(2,0);
+%\draw[gray,-latex'] (0,-0.2)--(0,2);
+% initial set
+\coordinate (init-l) at (0.25,0.25);
+\coordinate (init-u) at (0.25,1.00);
+% segment l_1
+\coordinate (s1-1-l) at (1,0.25);
+\coordinate (s1-1-u) at (1,1);
+\coordinate (s1-2-l) at (2.5,1.75);
+\coordinate (s1-2-u) at (1.75,1.75);
+% segment l_2
+\coordinate (s2-1-l) at (2,1.25);
+\coordinate (s2-1-u) at (1.25,1.25);
+\coordinate (s2-2-l) at (2.75,1.625);
+\coordinate (s2-2-u) at (2.75,2.25);
+% % segment l_3
+% \coordinate (s3-1-l) at ($(init-l)$);
+% \coordinate (s3-1-u) at (0.25,2.75);
+% \coordinate (s3-2-l) at ($(s1-1-l)$);
+% \coordinate (s3-2-u) at (1,2.75);
+% segment l_3
+\coordinate (s3-1-l) at ($(init-l)$);
+\coordinate (s3-1-u) at (0.25,3);
+\coordinate (s3-2-l) at ($(s1-1-l)$);
+\coordinate (s3-2-u) at (1,3);
+% % segment l_4
+% \coordinate (s4-1-l) at (0.5,2.375);
+% \coordinate (s4-1-u) at (0.5,2.75);
+% \coordinate (s4-2-l) at (2.75,2.375);
+% \coordinate (s4-2-u) at (2.75,2.75);
+% segment l_4
+\coordinate (s4-1-l) at (0.5,2.5);
+\coordinate (s4-1-u) at (0.5,3);
+\coordinate (s4-2-l) at (2.75,2.5);
+\coordinate (s4-2-u) at (2.75,3);
+
+
+%init
+%\draw[init] ($(init-l)-(0,0)$) -- ($(init-u)-(0,0)$) -- ($(init-u)-(0.04,0)$) -- ($(init-l)-(0.04,0)$) -- cycle;
+\draw[init] ($(init-l)-(0,0)$) -- ($(init-u)-(0,0)$) -- ($(init-u)-(0.03,0)$) -- ($(init-l)-(0.03,0)$) -- cycle;
+
+% FIRST PATH (l1, l2)
+
+%cone: first path
+\draw[cone, mainColor] (init-l) -- (s1-1-l) -- (s1-1-u) -- (init-u) -- cycle;
+\draw[cone, mainColor] (s1-1-l) -- (s1-1-u) -- (s1-2-u) -- (s1-2-l) -- cycle;
+\draw[cone, mainColor] (s2-1-l) -- (s2-1-u) -- (s1-2-u) -- (s2-2-u) -- (s2-2-l) -- cycle;
+
+%cone boundary: first path
+%\draw[border, color3] (init-l) -- ($(s1-1-l)-(0.03,0)$) -- ($(s1-1-u)-(0.03,0)$) -- (init-u) -- cycle;
+\draw[border, initloc] (init-l) -- ($(s1-1-l)-(0.0,0)$) -- ($(s1-1-u)-(0.0,0)$) -- (init-u) -- cycle;
+% \draw[border, color5] (s2-1-l) -- (s2-1-u) -- (s1-2-u) -- (s2-2-u) -- (s2-2-l) -- cycle;
+\draw[border, path1end] (s2-2-l) -- (s2-1-l) -- (s2-1-u) -- (s1-2-u) -- (s2-2-u) ; % open to the right
+\draw[border, path1start] (s1-1-l) -- (s1-1-u) -- (s1-2-u) -- (s1-2-l) -- cycle;
+
+% SECOND PATH (l3, l4)
+
+% cone: second path
+%\draw[cone, mainColor](s3-2-u) -- (s3-2-l)-- (s3-1-l) -- (s3-1-u);
+%\draw[cone, mainColor](s4-2-u) -- (s4-2-l)-- (s4-1-l) -- (s4-1-u);
+
+
+% % cone boundary: second path
+% \draw[border, color5](s4-2-u) -- (s4-2-l)-- (s4-1-l) -- (s4-1-u) -- cycle;
+% \draw[border, color6, dotted](s3-2-u) -- (s3-2-l)-- (s3-1-l) -- (s3-1-u) -- cycle;
+%\draw[border,path2start ](s3-2-u) -- (s3-2-l)-- (s3-1-l) -- (s3-1-u); % open to the sides
+%\draw[border,path2end ] (s4-2-l)-- (s4-1-l) -- (s4-1-u); % open to the sides
+
+% %box
+% \draw[border, boxcolor] (2,2) rectangle (2.5,2.5);
+% \draw[cone, boxcolor] (2,2) rectangle (2.5,2.5);
+\draw[border, boxcolor] (2.25,2) -- (2.5,2.125) -- (2.5,2) -- cycle;
+\draw[cone, boxcolor] (2.25,2) -- (2.5,2.125) -- (2.5,2) -- cycle;
+
+
+
+
+
+
+
+
+
+
+
+
+% OLD STUFF
+
+% SECOND PATH
+
+
+
+% backwards
+% \draw[border, color2] ($(s2-2-u)-(0,0.125)$)--($(s2-1-u)+(0.25,0.25)$);
+% \draw[cone, color2] ($(s2-2-u)-(0,0.125)$)--($(s2-1-u)+(0.25,0.25)$) -- (s1-2-u) -- (s2-2-u) -- cycle;
+% \draw[border, color2] ($(s1-2-u)+(0.25,0)$)--($(s1-1-u)-(0,0.25)$);
+% \draw[cone, color2] ($(s1-2-u)+(0.25,0)$)--($(s1-1-u)-(0,0.25)$) --(s1-1-u) -- (s1-2-u) ;
+% \draw[border, color2] ($(s1-1-u)-(0,0.25)$)--($(init-u)-(0.04,0.25)$);
+% \draw[cone, color2] ($(s1-1-u)-(0,0.25)$)--($(init-u)-(0.04,0.25)$) -- ($(init-u)-(0.04,0)$) -- (s1-1-u);
+
+
+
+%\node at (1,-0.5) {\small Lower bounded};
+
+
+\end{tikzpicture}
+
+
+\end{document}

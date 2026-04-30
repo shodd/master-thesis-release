@@ -1,0 +1,48 @@
+\documentclass[tikz,border=10pt]{standalone}
+
+
+\input{../../commands.tex}
+
+\begin{document}
+\begin{tikzpicture}[xscale=1.5,yscale=1,thick]
+    
+    % value line
+    \draw[<->] (2.5,0) -- (7.5,0);
+    \node at (7.75,0) {$x$};
+
+    \foreach \x in {3,...,7} {%
+        \draw[dashed,wwu-cassis,semithick] (\x,0) -- ++(0,1.5);
+        \draw (\x,0) -- ++(0,-0.15);
+        \node at (\x,-0.35) {$\x$}; 
+    };
+
+    \def\n{5}
+
+    % interval 1
+    \def\iBegin{3.2};
+    \def\iEnd{5.3};
+    \foreach \i in {1,...,\n}{
+        \pgfmathsetmacro{\x}{\iBegin + (\iEnd-\iBegin)/\n * (\i-1)}
+        \draw[dashed,wwu-peridot,semithick] (\x,0) -- ++(0,1.5);
+
+    };
+    \draw[|-|] (\iBegin,1) -- (\iEnd,1);
+    \node at ({\iEnd + 0.2},1) {$I_1$};
+
+
+    % interval 2
+    \def\iBegin{6.3};
+    \def\iEnd{6.9};
+    \foreach \i in {1,...,\n}{
+        \pgfmathsetmacro{\x}{\iBegin + (\iEnd-\iBegin)/\n * (\i-1)}
+        \draw[dashed,wwu-peridot,semithick] (\x,0) -- ++(0,1.5);
+
+    };
+    \draw[|-|] (6.3,1) -- (6.9,1);
+    \node at (7.15,1) {$I_2$};
+
+
+    
+
+\end{tikzpicture}
+\end{document}

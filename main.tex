@@ -1,0 +1,83 @@
+\documentclass[a4paper, 12pt]{report}
+
+\input{commands.tex}
+\usepackage{mythesis}
+\input{acronyms.tex}
+
+% __________ Meta Information __________
+\def\title{Simulation on Singular Automata with Random Clocks}  % title
+\def\author{Felix Lauenroth}                                    % author
+\def\email{flauenro@uni-muenster.de}                            % e-mail
+\def\id{532860}                                                 % id
+\def\field{Computer Science}                                    % field
+\def\institute{Institute of Computer Science}                   % institute
+\def\group{Group of Safety-Critical Systems}                    % group
+\def\city{Münster}                                              % city
+\def\professor{Prof. Dr. Anne Remke}                            % professor
+\def\supervisor{Dr. Carina da Silva}                            % supervisor
+\def\date{\today}                                               % date
+
+% __________ Library __________
+\addbibresource{library.bib}
+
+\begin{document}
+
+\begin{frontmatter}
+
+    \subfile{\pathFormalities/00-titlepage}
+
+    \newpage
+    \thispagestyle{empty}
+    \vspace*{\fill}
+
+    \subfile{\pathContent/00-abstract}
+
+    \newpage
+    \thispagestyle{empty}
+    \vspace*{\fill}
+
+    \subfile{\pathFormalities/03-ack}
+
+\end{frontmatter}
+
+\begin{romanmatter}
+
+    \tableofcontents
+
+    \listoffigures
+
+    \listoftables
+
+\end{romanmatter}
+
+\begin{mainmatter}
+
+    \subfile{\pathContent/01-introduction}
+
+    \subfile{\pathContent/02-preliminaries}
+
+    \subfile{\pathContent/03-algorithms}
+
+    \subfile{\pathContent/04-implementation}
+
+    \subfile{\pathContent/05-evaluation}
+
+    \subfile{\pathContent/06-conclusion}
+
+    \subfile{\pathContent/99-appendix}
+
+    \printbibliography
+
+    \printacronyms[title=Acronyms, nonumberlist]
+
+\end{mainmatter}
+
+\begin{backmatter}
+
+    \subfile{\pathFormalities/01-declaration-of-authorship}
+
+\end{backmatter}
+
+
+
+\end{document}

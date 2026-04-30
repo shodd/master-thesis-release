@@ -1,0 +1,54 @@
+\documentclass[tikz]{standalone}
+
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta} % for better arrow tips
+
+
+\begin{document}
+\begin{tikzpicture}[
+    every node/.style={font=\footnotesize, align=center},
+    segment/.style={draw=black, line width=1pt, rectangle, rounded corners, inner sep=6pt, align=center},
+    arrow/.style={->, >=Stealth, very thick}
+]
+
+    \node[segment, name=base] at (0,0) {
+        $n_{10}$\hspace{10pt}$\ell_\mathit{open}^\mathit{rain}$\\
+        \\
+        $\begin{aligned}
+             - 4 \cdot  t + 3 \cdot  x + v &\leq 0\\
+            4 \cdot  t - 3 \cdot  x - v &\leq 0\\
+            - \tfrac{3}{4} \cdot  x - \tfrac{1}{4} \cdot  v + r &\leq 0\\
+            \tfrac{3}{4} \cdot  x + \tfrac{1}{4} \cdot  v - r &\leq 0\\
+            \tfrac{1}{3} \cdot  v - \tfrac{1}{3} \cdot  r &\leq -1\\
+            - \tfrac{1}{3} \cdot  v + \tfrac{1}{3} \cdot  r &\leq 1\\
+            - \tfrac{1}{3} \cdot  r &\leq -1\\
+            t &\leq 5
+        \end{aligned}$
+    };
+
+    \node[segment, name=combi] at (4,0) {
+        $n_{10}$\hspace{10pt}$\ell_\mathit{open}^\mathit{rain}$\\
+        \\
+        $\begin{aligned}
+             - 4 \cdot  t + 3 \cdot  x + v &= 0\\
+            - \tfrac{3}{4} \cdot  x - \tfrac{1}{4} \cdot  v + r &= 0\\
+            \tfrac{1}{3} \cdot  v - \tfrac{1}{3} \cdot  r &= -1\\
+            - \tfrac{1}{3} \cdot  r &\leq -1\\
+            t &\leq 5
+        \end{aligned}$
+    };
+
+    \node[segment, name=n10] at (7.2,0) {
+        $n_{10}$\hspace{10pt}$\ell_\mathit{open}^\mathit{rain}$\\
+        \\
+        $\begin{aligned}
+            t &= r\\
+            x &= r + 1\\
+            v &= r - 3\\
+            r &\geq 3\\
+            t &\leq 5
+        \end{aligned}$
+    };
+
+\end{tikzpicture}
+\end{document}

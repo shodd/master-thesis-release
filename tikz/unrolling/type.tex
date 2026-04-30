@@ -1,0 +1,32 @@
+\documentclass[tikz]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{filecontents*}{type.csv}
+type,time,midpoint,sim
+cloned,302103,0.606497
+unique,188717,0.651634
+virtual,152501,0.651599
+\end{filecontents*}
+
+\begin{document}
+\begin{tikzpicture}
+
+    \def\myheight{6cm}
+    
+    \begin{axis}[
+        ybar,
+        xlabel={strategy},
+        ylabel={comp. time in minutes},
+        symbolic x coords={virtual, unique, cloned},
+        xtick=data,
+        ymajorgrids=true,
+        width=5cm,
+        height=\myheight,
+        enlarge x limits=0.25
+    ]
+        \addplot table[x=type,y expr={\thisrow{time} / 60000},col sep=comma] {type.csv};
+    \end{axis}
+
+\end{tikzpicture}
+\end{document}

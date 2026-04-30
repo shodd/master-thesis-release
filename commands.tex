@@ -1,0 +1,293 @@
+\usepackage{amsmath}
+
+% __________ TikZ __________
+\usepackage{tikz}
+\usetikzlibrary{decorations}
+\usetikzlibrary{decorations.pathmorphing}
+\usetikzlibrary{arrows.meta}
+
+% __________ PGFPlots __________
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+
+\newcommand{\ReadCSV}[2]{%
+  \pgfplotstableread[col sep=comma, comment chars={\#}]{#1}{#2}% #1 is filepath, #2 is latex macro to store in
+}
+
+\usepackage{amsmath}
+\usepackage{amsfonts}
+
+% __________ Operators __________
+\DeclareMathOperator{\lowerBound}{LB}
+\DeclareMathOperator{\upperBound}{UB}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\entmax}{ent\,max}
+
+% __________ Distributions __________
+\newcommand{\Distributions}{\mathbb{F}}
+\newcommand{\DiscreteDistributions}{\Distributions_D}
+\newcommand{\ContinuousDistributions}{\Distributions_C}
+\newcommand{\Support}{\mathit{supp}}
+
+% __________ Expressions __________
+\newcommand{\unique}{\exists !}
+\newcommand{\cosep}{,\;}
+\newcommand{\concatTuple}{\mathbin{\|}}
+\newcommand{\floor}[1]{\lfloor #1 \rfloor}
+\newcommand{\ceil}[1]{\lceil #1 \rceil}
+\newcommand{\project}[1]{{\vert #1}}
+
+% __________ Number Sets __________
+\newcommand{\NatNums}{\mathbb{N}}
+\newcommand{\RatNums}{\mathbb{Q}}
+\newcommand{\RealNums}{\mathbb{R}}
+\newcommand{\RealPosNums}{\RealNums_{\geq 0}}
+\newcommand{\RealInfNums}{\bar{\RealNums}}
+\newcommand{\Intervals}{\mathbb{I}}
+\newcommand{\InfIntervals}{\bar{\Intervals}}
+\newcommand{\ClosedIntervals}{\bar{\Intervals}}
+\newcommand{\ProbFunctions}{\mathbb{F}}
+
+% __________ Automata __________
+
+\newcommand{\ContSubscript}{\mathit{\scriptscriptstyle C}}
+\newcommand{\StocSubscript}{\mathit{\scriptscriptstyle R}}
+
+\newcommand{\Dimensions}{d}
+\newcommand{\StocDimensions}{{\Dimensions_{\StocSubscript}}}
+\newcommand{\ContDimensions}{{\Dimensions_{\ContSubscript}}}
+
+\newcommand{\SA}{\mathcal{R}}
+\newcommand{\SAC}{\mathcal{C}}
+
+\newcommand{\Loc}{\mathit{Loc}}
+\newcommand{\Var}{\mathit{Var}}
+\newcommand{\Init}{\mathit{Init}}
+\newcommand{\Inv}{\mathit{Inv}}
+\newcommand{\Flow}{\mathit{Flow}}
+\newcommand{\Jump}{\mathit{Jump}}
+
+\newcommand{\JumpSource}{\mathit{source}}
+\newcommand{\JumpGuard}{\mathit{guard}}
+\newcommand{\JumpReset}{\mathit{reset}}
+\newcommand{\JumpTarget}{\mathit{target}}
+
+\newcommand{\Identity}{\mathit{id}}
+
+\newcommand{\Lab}{\mathit{Lab}}
+\newcommand{\Distr}{\mathit{Distr}}
+\newcommand{\Event}{\mathit{Event}}
+
+\newcommand{\ClocksEnabled}{\mathit{Flow}_{\StocSubscript}}
+
+
+% __________ State __________
+\newcommand{\CurLoc}{\ell}
+\newcommand{\Valuation}{\nu}
+\newcommand{\ValuationSet}{\mathcal{V}}
+\newcommand{\ClockDurations}{\mu}
+\newcommand{\ExpTimeVec}{s}
+\newcommand{\ExpTimeSpace}{\mathcal{T}}
+\newcommand{\DestructedState}{(\CurLoc,\Valuation,\ClockDurations,\ExpTimeVec)}
+\newcommand{\StateLoc}{\mathsf{loc}}
+\newcommand{\StateVal}{\mathsf{val}}
+
+% __________ State Spaces __________
+\newcommand{\StateSet}{\mathcal{S}}
+\newcommand{\StateSpace}{\bar{\StateSet}}
+
+\newcommand{\InitSetModifier}{\mathit{init}}
+\newcommand{\GoalSetModifier}{\mathit{goal}}
+\newcommand{\InitStateSet}{\StateSet^\InitSetModifier}
+\newcommand{\GoalStateSet}{\StateSet^\GoalSetModifier}
+
+\newcommand{\StateSetSA}{\StateSet_\SA}
+\newcommand{\StateSpaceSA}{\StateSpace_\SA}
+\newcommand{\InitStateSetSA}{\InitStateSet_\SA}
+\newcommand{\GoalStateSetSA}{\GoalStateSet_\SA}
+
+\newcommand{\StateSetSAC}{\StateSet_\SAC}
+\newcommand{\StateSpaceSAC}{\StateSpace_\SAC}
+\newcommand{\InitStateSetSAC}{\InitStateSet_\SAC}
+\newcommand{\GoalStateSetSAC}{\GoalStateSet_\SAC}
+
+% __________ Rules __________
+\newcommand{\RuleKeyword}{Rule}
+\newcommand{\RuleAutomatonFont}[1]{\mathrm{\RuleKeyword{}#1}}
+\newcommand{\RuleNameFont}[1]{\mathit{#1}}
+\newcommand{\Rule}[2]{\RuleAutomatonFont{#1}_\RuleNameFont{#2}}
+\newcommand{\RuleSA}[1]{\Rule{R}{#1}}
+\newcommand{\RuleSAFlow}{\RuleSA{Flow}}
+\newcommand{\RuleSAJump}{\RuleSA{Jump}}
+\newcommand{\RuleSAC}[1]{\Rule{C}{#1}}
+\newcommand{\RuleSACFlow}{\RuleSAC{Flow}}
+\newcommand{\RuleSACJumpN}{\RuleSAC{Jump_N}}
+\newcommand{\RuleSACJumpS}{\RuleSAC{Jump_S}}
+\newcommand{\AppliedReset}{\mathit{res}}
+
+% __________ Operations __________
+\newcommand{\Operation}[2]{\xrightarrow{#1}_{\scriptscriptstyle #2}}
+\newcommand{\OperationSA}[1]{\Operation{#1}{\SA}}
+\newcommand{\OperationSAC}[1]{\Operation{#1}{\SAC}}
+\newcommand{\Operations}{Ops}
+\newcommand{\FlowOperations}{\Operations_{F}}
+\newcommand{\JumpOperations}{\Operations_{J}}
+\newcommand{\StochJumpOperations}{{\JumpOperations}_{R}}
+\newcommand{\NonStochJumpOperations}{{\JumpOperations}_{C}}
+
+% __________ Paths __________
+\newcommand{\Paths}{\mathit{Runs}_{\SAC}} % MAYBE generalize if needed for SA
+\newcommand{\InitPaths}{\Paths^{\Init}}
+\newcommand{\PathDur}{\mathit{dur}}
+\newcommand{\PathJumps}{\mathit{jmp}}
+\newcommand{\PathLength}{\mathit{len}}
+\newcommand{\PathHead}{\mathit{head}}
+\newcommand{\PathTail}{\mathit{tail}}
+
+% __________ Choices __________
+\newcommand{\ChoiceFont}[1]{\mathit{#1}}
+\newcommand{\InitChoices}{\ChoiceFont{InitChoices}_\SAC}
+\newcommand{\TimeChoices}{\ChoiceFont{TimeChoices}_\SAC}
+\newcommand{\JumpChoices}{\ChoiceFont{JumpChoices}_\SAC}
+\newcommand{\ChoiceSpace}{\mathcal{A}_\SAC}
+\newcommand{\Prophecy}{\kappa}
+\newcommand{\AllProphecies}{\mathcal{K}_\SAC}
+\newcommand{\Scheduler}{\mathfrak{s}}
+\newcommand{\SchedulerClass}{\mathfrak{S}}
+\newcommand{\PropheticScheduler}{\Scheduler_\Prophecy}
+\newcommand{\EnablingTimeSteps}{\mathit{ETS}}
+\newcommand{\SchedulersNPML}{\SchedulerClass_\mathit{np}^\mathit{ml}}
+\newcommand{\SchedulersSPML}{\SchedulerClass_\mathit{sp}^\mathit{ml}}
+\newcommand{\SchedulersNPDH}{\SchedulerClass_\mathit{np}^\mathit{dh}}
+\newcommand{\SchedulersSPHD}{\SchedulerClass_\mathit{sp}^\mathit{hd}}
+\newcommand{\SchedulersPHD}{\SchedulerClass_\mathit{p}^\mathit{hd}}
+
+% __________ Reach Tree __________
+\newcommand{\ReachTree}{\mathtt{R}}
+\newcommand{\TreeNodes}{N}
+\newcommand{\TreeEdges}{E}
+\newcommand{\GoalNodes}{\TreeNodes^\GoalSetModifier}
+\newcommand{\GoalLocs}{\Loc^\mathit{goal}}
+\newcommand{\GoalVals}{\ValuationSet^\mathit{goal}}
+\newcommand{\TreeSegment}{\mathit{Seg}}
+\newcommand{\TreeJump}{\mathit{Jfunc}}
+\newcommand{\TimeBound}{T_{\max}}
+\newcommand{\JumpBound}{\mathit{jmp}}
+\newcommand{\UnrolledSAC}{\SAC_\JumpBound}
+\newcommand{\FuncMakeRoots}{\texttt{makeRoots}}
+\newcommand{\TimeVariableSubscript}{t}
+\newcommand{\TimeVariable}{T}
+\newcommand{\SymbolicStateSet}{\mathtt{S}}
+\newcommand{\Repr}{\mathit{repr}}
+
+% __________ Q-learning __________
+\newcommand{\QTable}{Q}
+\newcommand{\InitQTable}{\QTable_0}
+
+\newcommand{\QStateSpace}{\mathsf{S}}
+\newcommand{\QActionSpace}{\mathsf{A}}
+\newcommand{\QRewardFunction}{R}
+
+\newcommand{\QuantValidStates}{\hat{\ValidStates}}
+\newcommand{\QuantInitStates}{\QuantValidStates_{0}}
+\newcommand{\QuantActionSpace}{\hat{\ActionSpace}}
+
+\newcommand{\Granularity}{\hat{g}}
+\newcommand{\QuantByGranularity}[1]{\floor{\sfrac{#1}{\Granularity}}}
+\newcommand{\QuantUniform}[1]{\floor{\sfrac{#1}{\Granularity}}}
+\newcommand{\DiscUniform}[1]{\Granularity \cdot \QuantUniform{#1}}
+
+\newcommand{\QuantBaseFunc}{\hat{q}}
+\newcommand{\QuantStateFunc}{\QuantBaseFunc_{\StateSet}}
+\newcommand{\QuantActionFunc}{\QuantBaseFunc_{\ActionSpace}}
+
+
+\newcommand{\IdleAction}{idle action}
+\newcommand{\JumpAction}{jump action} % TODO find name to distinguish from jump
+
+\newcommand{\Histrory}{\mathit{hist}_D}
+
+% __________ Time Bound Evolution __________
+
+\newcommand{\TimedStateSetSAC}{\StateSetSAC^{\TimeBound}}
+\newcommand{\TimedRuns}{\Paths^{\TimeBound}}
+\newcommand{\TimedInitChoices}{\InitChoices^{\TimeBound}}
+\newcommand{\TimedTimeChoices}{\TimeChoices^{\TimeBound}}
+\newcommand{\TimedJumpChoices}{\JumpChoices^{\TimeBound}}
+\newcommand{\ProgChoices}{\ChoiceFont{ProgChoices}_\SAC^{\TimeBound}}
+
+% __________ Discretization ___________
+
+\newcommand{\DiscStateSetSAC}{\hat{\StateSet}_{\SAC}^{\TimeBound}}
+\newcommand{\DiscRuns}{\mathit{\hat{R}\mkern-2mu{\mathit{uns}_\SAC^{\TimeBound}}}}
+\newcommand{\DiscInitChoices}{\ChoiceFont{Init\mkern-2mu\hat{C}\mkern-2.25mu{{hoices}_\SAC^{\TimeBound}}}}
+\newcommand{\DiscTimeChoices}{\ChoiceFont{Time\mkern-2mu\hat{C}\mkern-2.25mu{{hoices}_\SAC^{\TimeBound}}}}
+\newcommand{\DiscJumpChoices}{\ChoiceFont{Jump\mkern-2mu\hat{C}\mkern-2.25mu{{hoices}_\SAC^{\TimeBound}}}}
+\newcommand{\DiscProgChoices}{\ChoiceFont{Prog\mkern-2mu\hat{C}\mkern-2.25mu{{hoices}_\SAC^{\TimeBound}}}}
+\newcommand{\DiscResetChoices}{\ChoiceFont{Reset\mkern-2mu\hat{C}\mkern-2.25mu{{hoices}_\SAC}}}
+
+
+% __________ Simulation __________
+\newcommand{\PastTimeSteps}{\mathbf{t}}
+\newcommand{\PastJumps}{\mathbf{j}}
+\newcommand{\PastResets}{\mathbf{a}}
+\newcommand{\AnyDimension}{\mathrm{*}}
+\newcommand{\MakeNP}{\mathsf{np}}
+\newcommand{\MakeDH}{\mathsf{dh}}
+\newcommand{\Preimage}{\mathcal{T}}
+
+% __________ HPnG __________
+\newcommand{\HPnG}{\mathcal{H}}
+\newcommand{\HPnGPlaces}{\mathcal{P}}
+\newcommand{\HPnGTransitions}{\mathcal{T}}
+\newcommand{\HPnGArcs}{\mathcal{A}}
+\newcommand{\HPnGInit}{M_0}
+\newcommand{\HPnGParams}{\Phi}
+\newcommand{\vphi}{\varPhi}
+\newcommand{\UntilOperator}[1]{\:U^{[0,#1]}\:}
+\newcommand{\ExampleSTL}{\mathit{tt} \UntilOperator{5} \neg (x \leq 5)}
+
+% __________ Computational Complexity __________
+\newcommand{\BigO}{\mathcal{O}}
+
+% __________ Formalities __________
+\newcommand{\SignatureLine}{{
+    \setlength\parindent{0pt}
+    \vskip 1.5em
+    \rule{15em}{1px}\\
+    \author, \city, \date
+}}
+
+% ____________ Fonts ___________
+\newcommand{\FontCode}[1]{\texttt{#1}}
+
+\newcommand{\clisting}[1]{
+\begin{center}
+\begin{tabular}{c}
+\begin{lstlisting}
+#1
+\end{lstlisting}
+\end{tabular}
+\end{center}
+}{
+    
+}
+
+% __________ Colors __________
+\usepackage[dvipsnames,table]{xcolor}
+\definecolor{wwu-black}         {RGB}{62,62,59}
+\definecolor{wwu-green}         {RGB}{0,142,150}
+\definecolor{wwu-lightgreen}    {RGB}{122,181,22}
+\definecolor{wwu-blue}          {RGB}{0,110,137}
+\definecolor{wwu-lightblue}     {RGB}{0,157,209}
+\definecolor{wwu-graphit}	      {HTML}{333F48} %dark grey
+\definecolor{wwu-cassis}	      {HTML}{AF0078} %violet
+\definecolor{wwu-lapis}	 	      {HTML}{00578A} %blue
+\definecolor{wwu-cyan}		      {HTML}{009DD1} %light blue
+\definecolor{wwu-ocean}	 	      {HTML}{006E89} %grey blue
+\definecolor{wwu-turquois}	    {HTML}{008E96} %turquoise
+\definecolor{wwu-applegreen}    {HTML}{7AB51D} %medium green
+\definecolor{wwu-peridot}	      {HTML}{B1C800} %light green

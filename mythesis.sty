@@ -1,0 +1,217 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{mythesis}[2025/09/08 Preamble for master thesis made by Felix Lauenroth]
+
+\RequirePackage[mode=buildnew]{standalone}      % independent compilation of tikz images
+\RequirePackage{lmodern}
+\RequirePackage[dvipsnames,table]{xcolor}             % colors
+\RequirePackage{subfiles}                       % independent compilation of tex files
+\RequirePackage{geometry}                       % page layout
+\RequirePackage{setspace}                       % line spacing
+\RequirePackage{lipsum}                         % dummy text
+\RequirePackage{fancyhdr}                       % easy headers
+\RequirePackage[ligature, inference]{semantic}  % operational semantics
+\RequirePackage{physics}                        % some math functions like abs()....
+\RequirePackage{amsmath}                        % math mode stuff
+\RequirePackage{amsfonts}                       % mathbb etc.
+\RequirePackage{amssymb}                        % greek letters etc.
+\RequirePackage{amsthm}                         % theorem styles
+\RequirePackage{mathtools}                      % e.g. arrows with text on top
+\RequirePackage{enumitem}                       % stylable lists
+\RequirePackage[hidelinks]{hyperref}            % hyperlinks
+\RequirePackage{cleveref}                       % intelligent references
+\RequirePackage{algorithm}                      % captions and labels for pseudocode
+\RequirePackage{algpseudocode}                  % pseudocode
+\RequirePackage[many]{tcolorbox}                % stylable frames
+\tcbuselibrary{theorems}                        % use tcolorbox for theorems
+\tcbuselibrary{skins}                           % more options for tcolorbox
+\RequirePackage[
+    backend=biber,
+    maxcitenames=2]{biblatex}                   % bibliography
+\RequirePackage{xfrac}                          % better fractions
+\RequirePackage{subcaption}                     % for subfigures
+\RequirePackage{csquotes}                       % better quotes
+\RequirePackage{multirow}                       % entries over multiple rows in tables
+\RequirePackage[mono]{inconsolata}              % nice monospace font
+\RequirePackage{listings}                       % for C++ code
+%\RequirePackage{siunitx}                        % SI units
+\RequirePackage{makecell}                       % multirow text in multirow table entries
+\RequirePackage{soul}                           % colored underlines
+\RequirePackage[acronym]{glossaries}            % acronyms
+
+% __________ TikZ __________
+\RequirePackage{tikz}
+\usetikzlibrary{decorations}
+\usetikzlibrary{decorations.pathmorphing}
+
+% __________ PGFPlots __________
+\RequirePackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% Optional:
+%\RequirePackage{lipsum}                         % placeholder text
+%\RequirePackage{showframe}                      % visualize page layout
+
+% __________ Glossaries _________
+\setglossarystyle{super}
+
+
+% __________ Page Layout __________
+\geometry{
+    a4paper,
+    left=2.9cm, 
+    top=2.9cm, 
+    bottom=2cm, 
+    right=2.9cm,
+    heightrounded,
+    twoside
+}
+
+% __________ Design __________
+% --- Header and Footer ---
+\pagestyle{fancy}
+\fancyhf{} % clear header/footer
+\fancyfoot[LO]{\thepage} % Odd pages: right footer
+\fancyfoot[RE]{\thepage} % Even pages: left footer
+\fancyhead[LO]{\leftmark} % Chapter title on odd pages
+\fancyhead[RE]{\rightmark} % Section title on even pages
+\setlength{\headheight}{15pt}
+
+% Make chapter-start pages use the same layout (not centered)
+\makeatletter
+\let\ps@plain\ps@fancy
+\makeatother
+
+% --- lists ---
+\setlist{topsep=0pt, itemsep=0pt, parsep=0pt, leftmargin=18pt} %TODO more indent for enumerate
+
+% --- Design ---
+\onehalfspacing
+
+% --- Figures ---
+\captionsetup[figure]{font={footnotesize}, labelfont={footnotesize,bf}}
+\captionsetup[table]{font={footnotesize}, labelfont={footnotesize,bf}}
+\captionsetup[subfigure]{singlelinecheck=true, font={footnotesize}, labelfont={footnotesize}}
+
+% __________ Environments __________
+% --- Design ---
+% FRONTMATTER: no page numbers
+\newenvironment{frontmatter}{
+  \pagestyle{empty} % no headers or footers
+  \pagenumbering{gobble} % disable page numbers
+}{}
+
+% TOC / LISTS: Roman numerals, alternating page numbers
+\newenvironment{romanmatter}{
+  \clearpage
+  \pagenumbering{roman}
+  \pagestyle{fancy}
+}{}
+
+% MAIN CONTENT: Arabic numerals, alternating page numbers
+\newenvironment{mainmatter}{
+  \clearpage
+  \pagenumbering{arabic}
+  \pagestyle{fancy}
+}{}
+
+\newenvironment{backmatter}{
+    \onehalfspacing
+    \setlength{\parskip}{10pt}%
+    \newgeometry{left=2.9cm, top=2.9cm, bottom=2cm, right=2.9cm}
+    \pagestyle{fancyplain}
+    \fancyhf{}
+    \fancyfoot[C]{\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+    \clearpage{\thispagestyle{empty}\cleardoublepage}
+}{}
+
+% --- Theorem Environments ---
+% TODO select wwu colors
+% TODO optional reference to paper
+
+\tcbuselibrary{breakable}
+\tcbset{
+    mathbox/.style={
+        enhanced,
+        attach boxed title to top left={
+            xshift=1.3em,
+            yshift=-\tcboxedtitleheight/2,
+            yshifttext=-\tcboxedtitleheight/3,
+        },
+        fonttitle=\bfseries,
+        colframe=#1,
+        colbacktitle=#1!50!white,
+        %breakable=true
+    },
+    mathbox/.default={black}
+}
+
+\newtcbtheorem[number within=chapter, crefname={definition}{definitions}]{definition}{Definition}{
+    mathbox=wwu-black
+}{def}
+
+\newtcbtheorem[number within=chapter, crefname={lemma}{lemmata}]{lemma}{Lemma}{
+    mathbox=wwu-cassis,
+    separator sign none,
+    description delimiters none,
+    title={}
+}{lem}
+
+\newtcbtheorem[number within=chapter, crefname={remark}{remarks}]{remark}{Remark}{
+    mathbox=wwu-applegreen,
+    separator sign none,
+    description delimiters none,
+    title={}
+}{rem}
+
+\newtcbtheorem[number within=section, crefname={example}{examples}]{example}{Example}{
+    mathbox=wwu-ocean
+}{ex}
+
+% \newtcbtheorem[number within=chapter, crefname={algorithm}{algorithms}]{algorithm}{Algorithm}{
+% mathbox=wwu-blue
+% }{algorithm}
+
+
+
+% __________ Pseudo Code __________
+% --- function style ---
+\newcommand{\FontFunction}[1]{\textsf{#1}}
+\newcommand{\PseudoCodeFunction}[2]{\FontFunction{#1(}#2\FontFunction{)}}
+\algrenewcommand\Call[2]{\PseudoCodeFunction{#1}{#2}}
+
+% --- keywords ---
+\algnewcommand{\Input}[1]{\item[\textbf{Input:}] #1}
+\algnewcommand{\Output}[1]{\item[\textbf{Output:}] #1}
+\algnewcommand{\Ternary}[3]{\textbf{if} #1 \textbf{then} #2 \textbf{else} #3}
+
+% __________ Actual C++ Code ___________
+\lstset{
+  language=C++,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  tabsize=2,
+  showstringspaces=false,
+  columns=fullflexible,
+}
+
+% __________ References __________
+\makeatletter
+\AddToHook{env/algorithmic/before}{\def\@currentcounter{ALG@line}}
+\makeatother
+\crefalias{ALG@line}{line}
+\crefname{line}{line}{lines}
+\Crefname{line}{Line}{Lines}
+
+% __________ Folder Paths __________
+\newcommand{\pathRoot}{.}                                   % root for main                                  
+\newcommand{\pathContent}{\pathRoot/content}                % content
+\newcommand{\pathFormalities}{\pathRoot/formalities}        % formalities
+\newcommand{\pathFigures}{\pathRoot/figures}                % figures
+\newcommand{\pathTikz}{\pathRoot/tikz}                      % tikz
+\graphicspath{{figures/},{tikz/}}
+
+% __________ Design ___________
+\setul{0.4ex}{0.2ex}
+\newcommand{\ulcolor}[2]{{\setulcolor{#1}\ul{#2}}}

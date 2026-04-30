@@ -1,0 +1,79 @@
+\documentclass[tikz]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+% jump bound [r1,2] [r2,4] semi-prophetic memoryless
+\begin{filecontents*}{timebound.csv}
+timebound,time,midpoint
+7,3057,0
+8,12905,0.5993096956385315
+9,48845,0.6450572594445175
+10,156691,0.6451846488052136
+11,291436,0.7705616636836273
+\end{filecontents*}
+
+% 
+\begin{filecontents*}{depth.csv}
+jmp,time,train
+1,2888,3580
+2,40176,10068
+3,166523,16660
+4,1343820,15847
+5,8493501,12466
+\end{filecontents*}
+
+\begin{filecontents*}{type.csv}
+type,time,midpoint,sim
+virtual,152501,0.651599,
+cloned,302103,0.606497
+\end{filecontents*}
+
+\begin{document}
+\begin{tikzpicture}
+
+    \def\mywidth{8cm}
+    \def\myheight{7cm}
+    
+    \begin{axis}[
+        ybar,
+        xlabel={$T_\mathit{max}$},
+        ylabel={time in min},
+        symbolic x coords={7,8,9,10,11},
+        xtick=data,
+        ymajorgrids=true,
+        ymin=0,
+        width=\mywidth,
+        height=\myheight
+    ]
+        \addplot table[x=timebound,y expr={\thisrow{time}/60000},col sep=comma] {timebound.csv};
+    \end{axis}
+
+    \begin{axis}[
+        ybar,
+        xlabel={$\mathrm{jmp}$},
+        ymajorgrids=true,
+        ytick={30,60,90,120,150},
+        ymin=0,
+        width=\mywidth,
+        height=\myheight,
+        at={(\mywidth, 0)}
+    ]
+        \addplot table[x=jmp, y expr={\thisrow{time}/60000}, col sep=comma] {depth.csv};
+    \end{axis}
+
+    \begin{axis}[
+        ybar,
+        xlabel={strategy},
+        symbolic x coords={virtual, unrolled},
+        xtick=data,
+        ymajorgrids=true,
+        width=5cm,
+        height=\myheight,
+        at={(\mywidth * 2, 0)},
+        enlarge x limits=0.25
+    ]
+        \addplot table[x=type,y expr={\thisrow{time} / 60000},col sep=comma] {type.csv};
+    \end{axis}
+
+\end{tikzpicture}
+\end{document}

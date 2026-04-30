@@ -1,0 +1,59 @@
+\documentclass[tikz,border=10pt]{standalone}
+
+\input{../../commands.tex}
+
+\begin{document}
+\begin{tikzpicture}[
+    xscale=2,yscale=1,thick,
+    mypattern/.style={dash pattern={on 1.5mm off 1.5mm}},
+    myaltpattern/.style={dash pattern={on 0mm off 1.5mm on 1.5mm off 0mm}}
+]
+    
+    % value line
+    \def\StartX{0}
+    \def\EndX{4.38}
+    \draw[-Latex] (\StartX,0) -- (\EndX,0);
+    \node at ({\EndX + 0.2},0) {$t$};
+
+    \foreach \x in {0,...,4} {%
+        \draw (\x,0) -- ++(0,-0.15);
+        \node at (\x,-0.35) {$\x$}; 
+    };
+
+    \foreach \x in {0,...,42}{%
+        \draw[very thin] ({\x*0.1},0) -- ++(0,-0.08);
+    };
+
+    \def\yScale{0.5}
+    \def\eOneY{{\yScale * 1}}
+    \def\eTwoY{{\yScale * 2}}
+    \def\choicesY{{\yScale * 3}}
+    \def\lineY{{\yScale * 3.5}}
+
+    % jump 1
+    \def\StartA{0.6};
+    \def\EndA{2.4};
+    \draw[|-|] (\StartA,\eOneY) -- (\EndA,\eOneY);
+    \node[anchor=west] at (\EndA,\eOneY) {\small $e_1$};
+
+
+    % jump 2
+    \def\StartB{1.3};
+    \def\EndB{2.8};
+    \draw[|-|] (\StartB,\eTwoY) -- (\EndB,\eTwoY);
+    \node[anchor=west] at (\EndB,\eTwoY) {\small $e_2$};
+
+    % time choices
+    \draw[|-|] (\StartA,\choicesY) -- (\EndB,\choicesY);
+    \node[anchor=west] at (\EndB,\choicesY) {\small $\TimedTimeChoices(\pi)$};
+    
+    \foreach \x in {\StartA,1,2,\EndB}{%
+        \draw[dashed,wwu-applegreen,very thick] (\x,0) -- ++(0,\lineY);
+    }
+
+    \foreach \x in {\StartB,\EndA}{%
+        \draw[dashed,wwu-cassis,very thick] (\x,0) -- ++(0,\lineY);
+    }
+
+\end{tikzpicture}
+\end{document}

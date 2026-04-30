@@ -1,0 +1,36 @@
+\documentclass[tikz]{standalone}
+
+\begin{document}
+\begin{tikzpicture}[
+    every node/.style={font=\footnotesize, align=center},
+    location/.style={draw=black, line width=1pt, rectangle, rounded corners, inner sep=6pt, align=center}
+]
+    \node[name=init] at (1,0) {$x := 1$\\$v := 0$};
+
+    \node[location, name=open-rain] at (3,0) {$\ell_\mathit{open}^\mathit{rain}$\\\\$\dot{x} = 1$\\$\dot{v} = 1$\\$v \leq 3$};
+    \node[location, name=open-sunny] at (6,0) {$\ell_\mathit{open}^\mathit{sunny}$\\\\$\dot{x} = -1$\\$\dot{v} = 1$\\$x \geq 0$\\$v \leq 3$};
+    \node[location, name=open-empty-sunny] at (9,0) {$\ell_\mathit{open\_empty}^\mathit{sunny}$\\\\$\dot{x} = 0$\\$\dot{v} = 1$\\$v \leq 3$};
+    \node[location, name=closed-rain] at (3,-3) {$\ell_\mathit{closed}^\mathit{rain}$\\\\$\dot{x} = 2$\\$\dot{v} = 0$};
+    \node[location, name=closed-sunny] at (6,-3) {$\ell_\mathit{closed}^\mathit{sunny}$\\\\$\dot{x} = 0$\\$\dot{v} = 0$};
+
+    % init
+    \draw[->] (init) -- (open-rain);
+
+    % keep valve open
+    \draw[->] (open-rain) edge[loop above] node[midway, above] {$v = 3$\\$v := 0$} ();
+    \draw[->] (open-sunny) edge[loop above] node[midway, above] {$v = 3$\\$v := 0$} ();
+    \draw[->] (open-empty-sunny) edge[loop above] node[midway, above] {$v = 3$\\$v := 0$} ();
+
+    % close valve
+    \draw[->] (open-rain) -- node[midway, left] {$v = 3$} (closed-rain);
+    \draw[->] (open-sunny) -- node[midway, left] {$v = 3$} (closed-sunny);
+    \draw[->] (open-empty-sunny) -- node[midway, above, sloped] {$v = 3$} (closed-sunny);
+
+    % tank becomes empty
+    \draw[->] (open-sunny) -- node[midway, above] {$x = 0$} (open-empty-sunny);
+
+    % rain stops
+    \draw[->] (open-rain) -- node[midway, above] {$r$} (open-sunny);
+    \draw[->] (closed-rain) -- node[midway, above] {$r$} (closed-sunny);
+\end{tikzpicture}
+\end{document}

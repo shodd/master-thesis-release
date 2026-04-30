@@ -1,0 +1,34 @@
+\documentclass[tikz]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{filecontents*}{depth.csv}
+jmp,time,train
+1,2888,3580
+2,40176,10068
+3,166523,16660
+4,1343820,15847
+5,8493501,12466
+\end{filecontents*}
+
+\begin{document}
+\begin{tikzpicture}
+
+    \begin{axis}[
+        ybar,
+        xlabel={$\mathrm{jmp}$},
+        ylabel={\rotatebox{180}{time}},
+        yticklabel pos=right,
+        ymajorgrids=true,
+        ytick={1000,60000,3600000},
+        yticklabels={1s,1m,1h},
+        ymode=log,
+        ymin=350,
+        width=7cm,
+        height=6cm
+    ]
+        \addplot table[x=jmp, y=time, col sep=comma] {depth.csv};
+    \end{axis}
+
+\end{tikzpicture}
+\end{document}

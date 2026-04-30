@@ -1,0 +1,227 @@
+\documentclass[tikz]{standalone}
+
+\usepackage{amsmath}
+\usepackage{amsfonts}                       % mathbb etc.
+
+\input{../../commands.tex}
+
+\ReadCSV{../../tests/saved-results/tank-sac/SAC_MAX_NP_DH_t11.csv}{\npdhSAC}
+\ReadCSV{../../tests/saved-results/tank-sac/SAC_MAX_NP_ML_t11.csv}{\npmlSAC}
+\ReadCSV{../../tests/saved-results/tank-sac/SAC_MAX_SP_ML_t11.csv}{\spmlSAC}
+\ReadCSV{../../tests/saved-results/tank-sac/SAC_MAX_SP_HD_t11.csv}{\sphdSAC}
+
+\ReadCSV{./data/SAC_MAX_NP_DH_t11.csv}{\npdhRT}
+\ReadCSV{./data/SAC_MAX_NP_ML_t11.csv}{\npmlRT}
+\ReadCSV{./data/SAC_MAX_SP_ML_t11.csv}{\spmlRT}
+\ReadCSV{./data/SAC_MAX_SP_HD_t11.csv}{\sphdRT}
+
+\pgfplotstablesort[sort key=prob]\npdhSAC{\npdhSAC}
+\pgfplotstablesort[sort key=prob]\npmlSAC{\npmlSAC}
+\pgfplotstablesort[sort key=prob]\spmlSAC{\spmlSAC}
+\pgfplotstablesort[sort key=prob]\sphdSAC{\sphdSAC}
+\pgfplotstablesort[sort key=prob]\npdhRT{\npdhRT}
+\pgfplotstablesort[sort key=prob]\npmlRT{\npmlRT}
+\pgfplotstablesort[sort key=prob]\spmlRT{\spmlRT}
+\pgfplotstablesort[sort key=prob]\sphdRT{\sphdRT}
+
+
+\begin{document}
+\begin{tikzpicture}
+    \begin{groupplot}[
+        group style={
+            group name=Instability,
+            group size=2 by 4,
+            horizontal sep=1.25cm,
+            vertical sep=0.25cm,
+            x descriptions at=edge bottom,
+            %y descriptions at=edge left
+        },
+        width=7cm,
+        height=5cm,
+        xticklabels=none,
+        %xtick={1,5,10,15,20,25},
+        ylabel style={rotate=-90},
+        yticklabel style={
+            /pgf/number format/fixed,
+            /pgf/number format/precision=2,
+            /pgf/number format/fixed zerofill
+        },
+        ymajorgrids,
+        xmin=1,
+        xmax=25,
+        enlarge x limits=0.05
+    ]
+    
+    \nextgroupplot[ylabel={$p$}, title={SAC}]
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}}
+        ] {\npdhSAC};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.738};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.734};
+
+    \nextgroupplot[
+        title={SAC (init)},
+        legend entries={\hspace{-1.8em}{$\SchedulersNPDH$ \large \underline{Schedulers}},~,SAC,HPnG (0.738),PLT (0.734)},
+        legend pos=outer north east,
+        legend cell align=left
+    ]
+        \addlegendimage{empty legend};
+        \addlegendimage{empty legend};
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}}
+        ] {\npdhRT};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.738};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.734};
+
+    \nextgroupplot[ylabel={$p$}]
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}},
+            col sep=comma
+        ] {\npmlSAC};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.739};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.737};
+
+    \nextgroupplot[
+        legend entries={\hspace{-1.8em}{$\SchedulersNPML$ \large \underline{Schedulers}},~,SAC,modes ML (0.739),PLT (0.737)},
+        legend pos=outer north east,
+        legend cell align=left
+    ]
+        \addlegendimage{empty legend};
+        \addlegendimage{empty legend};
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}},
+            col sep=comma
+        ] {\npmlRT};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.739};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.737};
+        
+    \nextgroupplot[ylabel={$p$}]
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}},
+            col sep=comma
+        ] {\spmlSAC};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.739};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.738};
+
+    \nextgroupplot[
+        legend entries={\hspace{-1.8em}{$\SchedulersSPML$ \large \underline{Schedulers}},~,SAC,modes ML (0.739),PLT (0.738)},
+        legend pos=outer north east,
+        legend cell align=left
+    ]
+        \addlegendimage{empty legend};
+        \addlegendimage{empty legend};
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}},
+            col sep=comma
+        ] {\spmlRT};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.739};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.738};
+
+    \nextgroupplot[xlabel={rank by midpoint},ylabel={$p$}]
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}},
+            col sep=comma
+        ] {\sphdSAC};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.780};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.770};
+
+
+    \nextgroupplot[
+        xlabel={rank by midpoint},
+        legend entries={\hspace{-1.8em}{$\SchedulersSPHD$ \large \underline{Schedulers}},~,SAC, Flowpipe (0.780), PLT (0.770)},
+        legend pos=outer north east,
+        legend cell align=left
+    ]
+        \addlegendimage{empty legend};
+        \addlegendimage{empty legend};
+        \addplot+[
+            only marks, mark=+, wwu-lapis, thick,
+            error bars/.cd,
+            y dir=both, 
+            y explicit,
+            error bar style={thick},
+            error mark options={thick,rotate=90}
+        ] table [
+            x expr={\pgfplotstablerow + 1},
+            y=prob,
+            y error minus expr={\thisrow{prob}-\thisrow{low}},
+            y error plus expr={\thisrow{high}-\thisrow{prob}},
+            col sep=comma
+        ] {\sphdRT};
+        \addplot[OliveGreen, thick] expression [domain=-100:100] {0.780};
+        \addplot[wwu-cassis, thick] expression [domain=-100:100] {0.770};
+        
+    \end{groupplot}
+
+\end{tikzpicture}
+\end{document}

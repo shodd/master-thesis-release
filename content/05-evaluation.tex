@@ -1,0 +1,610 @@
+\documentclass[../main.tex]{subfiles}
+
+
+\begin{document}
+
+\chapter{Evaluation}\label{cha:case-study}
+In this chapter, the performance of this work's simulator for \glspl{sac} is evaluated.
+This is done by evaluating the well-established water tank benchmark, for which many analytical and simulation based results have been published.
+This work's results are compared to the ones for the simulation on the \gls{plt} in \cite{plt-simulation}.
+Their results are referred to as \emph{\gls{plt} results}.
+Furthermore, it is evaluated whether the usage of the reach tree as guidance favors the \gls{sac} simulation.
+
+The water tank benchmark does not exhibit continuous nondeterminism.
+To verify that the \gls{sac} simulation can correctly learn how to resolve such nondeterminism, an additional synthetic benchmark is introduced.
+The benchmark is called \emph{synthetic} because it does not explicitly model any hybrid system.
+
+First, the water tank is introduced in \Cref{sec:watertank-benchmark}.
+Then, the results are presented and compared to other results in \Cref{sec:results-and-evaluation}.
+Finally, the synthetic benchmark is introduced and evaluated in \Cref{sec:synthetic-benchmark}. 
+
+\section{The Water Tank Benchmark}\label{sec:watertank-benchmark}
+The water tank displayed in \Cref{fig:watertank-example-schema} is a hybrid system, which has previously been modeled using both \gls{sac} and \glspl{hpng} \cite{restricted-sar-flowpipe,optimal-q-learning}.
+First, the system and the respective \gls{sac} are described in \Cref{ssec:system-and-model-description}.
+Then, the test cases and configurations are presented in \Cref{ssec:test-cases-and-configurations}.
+
+\subsection{System and Model Description}\label{ssec:system-and-model-description}
+This subsection is structured as follows.
+First, the water tank system is introduced based on a schematic representation.
+Then, the corresponding \gls{sac} created by \cite{restricted-sar-flowpipe} is described.
+Finally, an issue with that \gls{sac} is pointed out and resolved.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.5\linewidth]{figures/watertank/schema.png}
+    \caption[Water tank schema]{
+        Schema of the water tank evaluated in \Cref{sec:watertank-benchmark}.
+        Source: \cite{restricted-sar-flowpipe}.
+    }
+    \label{fig:watertank-example-schema}
+\end{figure}
+
+\paragraph{Description of the System}
+\Cref{fig:watertank-example-schema} is a schematic representation of the water tank.
+The water tank holds a certain amount of water, which is four liters initially.
+There is an inflow of water of four liters per hour.
+While the tank holds sixteen or more liters, one of two valves must be opened if possible.
+If open, valve one drains six liters per hour for two hours and valve two four liters per hour for one hour.
+After being closed, a valve becomes blocked for a uniformly distributed amount of time between zero and six hours.
+The aim is to compute the maximum reachability probability for the water level to reach eighteen liters within a certain amount of time.
+\Cref{fig:watertank-example-sac} shows a corresponding \gls{sac}, which has been created in \cite{restricted-sar-flowpipe}.
+\Cref{fig:watertank-example-hpng} shows a corresponding \gls{hpng}, which has been created in \cite{optimal-q-learning}.
+
+\paragraph{Corresponding \gls{sac}}
+In \cite{restricted-sar-flowpipe}, the water tank was modeled as the \gls{sac} displayed in \Cref{fig:watertank-example-sac}.
+Assume, that all the components of 
+The two valves can be in three discrete states: \textit{off}, \textit{on} and \textit{blocked}.
+However, they cannot both be \textit{on} at the same time.
+Hence, three cross product of their states forms $8 = 3^2 - 1$ discrete locations.
+However, there are two locations representing both valves being blocked, for water levels below and above the threshold of sixteen.
+The water level is modeled by the variable $x$ with a flow in each location corresponding to the discrete state modeled by that location.
+The duration of the valves being open is modeled by the variables $c_1$ and $c_2$ each with respective invariants.
+Only when these invariants are reached a respective non-stochastic jump becomes enabled progressing the discrete state.
+A \emph{blocked} valve becoming \emph{off} again is modeled by the random clocks $r_1$ and $r_2$.
+There is no continuous non-determinism in the \gls{sac}.
+The goal states are $\GoalStateSetSAC = \{ (\CurLoc,\Valuation) \in \StateSetSAC \mid \Valuation_\project{x} \geq 18 \}$ as given in \cite{restricted-sar-flowpipe}.
+
+\paragraph{Compatibility Issues and Resolution} % TODO better formulation
+This work aims to evaluate the aforementioned \gls{sac}.
+However, it contains strict inequalities, which HyPro does not support.
+These inequalities can be changed to weak ones.
+This does not impact the reachability probabilities, because they only enable additional runs ending in the same state.
+Consider $\sigma = (l_\mathit{v2On}, (16,0,1))$, where the stochastic dimensions are omitted.
+Based on the image the jump to $\sigma' = (l_\mathit{v1On\_v2Block}, (16,0,0))$ is possible, but not to $\sigma'' = (l_\mathit{v2Block}, (16,0,0))$.
+With weak inequalities, the run $\pi = \sigma \OperationSAC{} \sigma'' \OperationSAC{0} \sigma''$ also becomes possible and with that $\pi \OperationSAC{} \sigma'$ as well as $\pi_r = \pi \OperationSAC{r_2} (l_\mathit{allOff},(16,0,0))$.
+The former is not an issue, as it also results in $\sigma'$, but the latter is as explained in the following.
+Note, that $\ClockDurations_\project{r_2} = 0$ in every visited state.
+For $\pi_r$ to occur it must hold that $\ExpTimeVec_\project{r_2} = 0$, which has probability 0.
+However, the reachability analysis of HyPro still considers this run, as stochastic behavior is disregarded.
+This leads to a plethora of additional nodes in the reach tree, which have no effect on the reachability probabilities.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.65\textwidth]{figures/watertank/sac.png}
+    \caption[\glsentryshort{sac} for water tank]{
+        The water tank in \Cref{fig:watertank-example-schema} modeled by a \acrshort{sac}.
+        Source: \cite{restricted-sar-flowpipe}. % TODO quelle richtig (finde ich nicht aber plt paper sagt daher)
+    }
+    \label{fig:watertank-example-sac}
+\end{figure}
+
+To counteract this issue, the jumps from $l_\mathit{v2On}$ to $l_\mathit{v2Block}$ and from $l_\mathit{v1Block\_v2On}$ are removed.
+This does not change the behavior of the \gls{sac} due to the following reason.
+Whenever the respective source locations are entered it holds that $\Valuation_\project{x} \geq 16$ and in these locations $\dot{x} = 0$.
+Hence, none of the above jumps with the guard $\Valuation_\project{x} < 16$ may ever be taken anyway.
+Without these adjustments the computation times for the reach tree are multiple times bigger.
+An illustration of the adaption is given in \Cref{fig:watertank-example-sac-adapted}.
+
+In the \gls{plt} construction the firings of respected general transitions are also not respected.
+This is because immediate transitions have ``priority'' over other types of transitions as explained in \cite{plt-simulation}.
+
+\subsection{Test Cases and Configurations}\label{ssec:test-cases-and-configurations}
+This subsection is structured as follows.
+First, the test cases are introduced.
+Then, the hardware and simulator configurations of this work are compared to the ones of the \gls{plt} experiments.
+The benchmark can be run by passing \FontCode{-b WATERTANK} and \FontCode{-m A} to RealySt.
+
+\begin{table}[t]
+    \small
+    \renewcommand{\arraystretch}{1.1}
+    \centering
+    \begin{tabular}{|c|c|c|}
+        \hline
+        \rowcolor{gray}
+        Parameter & \gls{plt} & \gls{sac} \\
+        \hline
+        \rowcolor{lightgray}
+        \multicolumn{3}{|c|}{Q-Learning as described in \Cref{ssec:q-learning}}\\
+        \hline
+        Learning Rate $\alpha$ & 0.1 & 0.1 \\
+        Discount Factor $\gamma$ & 1.0 & 1.0\\
+        Exploration Rate $\epsilon$ & 0.15 & 1.0 \\
+        Exp. Rate Minimum $\epsilon_\mathit{min}$ & - & 0.05 \\
+        Exp. Rate Degradation $\epsilon_\mathit{deg}$ & - & $(1 - \epsilon_\mathit{min}) / (2 \cdot \mathit{episodes})$ \\
+        Positive/Negative/Step Reward & 100.0/-100.0/0.0 & 1.0/-0.05/-0.01\\
+        \hline
+        \rowcolor{lightgray}
+        \multicolumn{3}{|c|}{Discretization as described in \Cref{ssec:discretization}}\\
+        \hline
+        Granularity $\Granularity$ & 0.1 & 0.5 or 1.0 per test case \\
+        Adaptive Components & - & 1 \\
+        \hline
+        \rowcolor{lightgray}
+        \multicolumn{3}{|c|}{Confidence Intervals as described in \Cref{ssec:approximating-optimal-reachability-probabilities}}\\
+        \hline
+        Confidence Level $\delta$ & 0.99 & 0.99 \\
+        Target Width $\omega$ & 0.02 & 0.02 \\
+        Type & Student's t-distr. & Normal Approx. \\ % TODO multiline
+        \hline
+    \end{tabular}
+    \caption[Water tank simulation parameters]{
+        Comparison of the used parameters for the simulations on \gls{plt} and \gls{sac}.
+        Source: \gls{plt} parameters from \cite{plt-simulation}, \gls{sac} data from this work.
+    }
+    \label{tab:comp-simulation-parameters}
+\end{table}
+
+
+\paragraph{Test Cases}
+The \gls{plt} results include multiple test cases, which differ in their time bounds and scheduler class.
+The different time bounds are 7, 8, 9, 10, 11, 12, 14, 16, 18 and 20.
+The different scheduler classes are \emph{discrete-history non-prophetic} $\SchedulersNPDH$, \emph{memoryless non-prophetic} $\SchedulersNPML$, \emph{memoryless prophetic} $\SchedulersSPML$ and \emph{history-dependent prophetic} $\SchedulersSPHD$ as already introduced in \Cref{ssec:schedulers}.
+Recall, that in this work, they are adapted to \gls{sac} in \Cref{ssec:adapting-restricted-schedulers}.
+% MAYBE more 
+
+\paragraph{Hardware Configuration}
+All experiments were run on a machine with an \FontCode{AMD Ryzen 7 PRO 5850U} CPU and 16 GB of RAM.
+The \gls{plt} results were computed on the same processor.
+However, it was equipped with 32 GB of RAM.
+The computations of this work were never constrained by the RAM.
+Hence, this work's results can be compared to the \gls{plt} results, without recomputing them.
+The construction of the reach tree was executed using all the available 16 threads.
+In contrast, the generation of the \gls{plt} was executed on a single thread.
+All simulations were run single-threaded.
+
+\begin{table}[t]
+    \renewcommand{\arraystretch}{1.2}
+    \centering
+    \small
+    \begin{tabular}{ccccccc}
+        \hline
+        \hline
+        & $\TimeBound$                  & 7         & 8         & 9         & 10        & 11        \\
+        \hline
+        \multirow{4}{*}{\gls{plt}}            & \# locations      & 60        & 117       & 216       & 501       & 1148      \\
+                                        & \# after reduct.  & 29        & 79        & 181       & 338       & 693       \\
+                                        %& \% reduction      & 51.67\%   & 32.48\%   & 16.20\%   & 32.53\%   & 39.63\%   \\
+                                        & comp. time        & 0.001s    & 0.002s    & 0.005s    & 0.012s    & 0.030s    \\
+                                        & time p. loc.      & 0.017ms   & 0.017ms   & 0.023ms   & 0.024ms   & 0.026ms   \\
+        \hline
+        \multirow{4}{*}{Reach Tree}     & \# nodes          & 44        & 80        & 153       & 378       & 890       \\
+                                        & \# after reduct.  & 0         & 24        & 50        & 70        & 167       \\
+                                        %& \% reduction      & 100\%     & 70\%      & 67.73\%   & 81.48\%   & 81.24\%   \\
+                                        & comp. time        & 0.789s    & 1.491s    & 2.942s    & 7.308s    & 17.320s   \\
+                                        & time p. node      & 17.932ms  & 18.638ms  & 19.229ms  & 19.333ms  & 19.461ms  \\
+        \hline
+        \hline
+    \end{tabular}
+    \caption[Water tank state set representation data for time bounds 7-11]{
+        Comparison between \gls{plt} and reach trees of the water tank example for the time bounds 7 to 11.
+        Source: PTL data from \cite{plt-simulation}, Reach Tree data from this work.
+    }
+    \label{tab:ssr-comp-7-11}
+\end{table}
+
+\paragraph{Simulator Configurations}
+Quality and efficiency of simulation and Q-learning highly depend on the selection of parameters.
+The used parameters for \gls{plt} and \gls{sac} simulation are listed in \Cref{tab:comp-simulation-parameters}.
+Note, that some parameters for the \gls{plt} simulation are not mentioned in the papers above and hence, extracted from the corresponding code \footnote{\url{https://zivgitlab.uni-muenster.de/ag-sks/tools/hpnmg/-/tree/simulation}}.
+In terms of Q-learning the simulations differ in the exploration rate and reward structure.
+While the exploration rate is fixed in the \gls{plt} simulation, it degrades in the \gls{sac} simulation as described in \Cref{ssec:training-the-q-learning-agent}.
+The degradation is employed as it discourages the learning of suboptimal choices in initial episodes.
+In \gls{plt} simulation positive outcomes are rewarded like negative outcomes are punished.
+In this work negative outcomes are far less punishing than positive ones.
+This has shown to be beneficial during testing.
+Additionally, a small negative step reward is used, in order to promote preference for runs of small lengths.
+The \gls{plt} simulation employs a finer granularity than the \gls{sac} simulation.
+The parameters for the confidence intervals are the same.
+However, the type of computed confidence intervals differs.
+
+\section{Results and Evaluation}\label{sec:results-and-evaluation}
+In this section the results of the water tank benchmark are presented and evaluated.
+The entire data set including meta information and test case configurations is available in the \FontCode{tests} directory on the CD included in this submission.
+First, the constructed reach trees are compared to the generated \gls{plt} in \Cref{ssec:comparing-reach-tree-and-plt}.
+Afterwards, the simulations are compared in \Cref{ssec:comparing-sac-and-plt-simulations}.
+
+\subsection{Reach Tree and PLT Comparison}\label{ssec:comparing-reach-tree-and-plt}
+In this subsection, the generated \gls{plt} and reach trees for the considered time bounds are compared in terms of number of locations/nodes, the effectiveness of the respective reductions and compilation times.
+The data for the time bounds 7 to 11 is presented \Cref{tab:ssr-comp-7-11}.
+The data for the time bounds 12 to 20 is presented \Cref{tab:ssr-comp-12-20}.
+
+\begin{table}[t]
+    \renewcommand{\arraystretch}{1.2}
+    \centering
+    \small
+    \begin{tabular}{ccccccc}
+        \hline
+        \hline
+        & $\TimeBound$ & 12 & 14 & 16 & 18 & 20 \\
+        \hline
+        \multirow{4}{*}{\gls{plt}}            & \# locations      & 2298      & 10370     & 46265     & 210518    & 938779    \\
+                                        & \# after reduct.  & 1605      & 6898      & 32194     & 141184    & 647530    \\
+                                        %& \% reduction      & 30.16\%   & 33.48\%   & 30.41\%   & 32.93\%   & 31.02\%   \\
+                                        & comp. time        & 0.06s     & 0.32s     & 1.57s     & 8.08s     & 37.68s    \\
+                                        & time p. loc.      & 0.026ms   & 0.031ms   & 0.040ms   & 0.038ms   & 0.040ms   \\
+        \hline
+        \multirow{4}{*}{Reach Tree}     & \# nodes          & 1853     & 9528       & 47894    & 247527     & 1255945     \\
+                                        & \# after reduct.  & 508      & 2041       & 12126    & 56524      & 306193      \\
+                                        %& \% reduction      & 72.58\%  & 78.58\%    & 74.68\%  & 77.16\%    & 75.62\%     \\
+                                        & comp. time        & 36.31s   & 185.01s    & 936.12s  & 4848.09s   & 24721.77s   \\
+                                        & time p. node      & 19.595ms & 19.418ms   & 19.546ms & 19.586ms   & 19.683ms    \\
+        \hline
+        \hline
+    \end{tabular}
+    \caption[Water tank state set representation data for time bounds 12-20]{
+        Comparison between \gls{plt} and reach trees of the water tank example for the time bounds 12 to 20 in steps of 2.
+        Source: \gls{plt} data from \cite{plt-simulation}, Reach Tree data from this work.
+    }
+    \label{tab:ssr-comp-12-20}
+\end{table}
+
+\paragraph{Computation Time Per Node}
+The average computation time per node (reach tree) is several orders of magnitude larger than the computation time per location (\gls{plt}).
+This is due to the computations of the reach tree being significantly more complex than the one for the \gls{plt}. % TODO be more specific
+Additionally, the \gls{plt} uses floating point numbers (\FontCode{double}), while the reach tree uses rational numbers (\FontCode{mpq\_class}).
+Operations on the former are significantly faster, than ones on the latter.
+In \gls{plt} construction the stochastic variables are added adaptively.
+Only once a general transition fires, variables for the next duration of enabledness and expiration time are added to the parametric locations.
+With a growing time bound the general transitions can fire more often on a path.
+Hence, the average computation time per node increases accordingly with an increasing time bound (curse of dimensionality).
+In reach trees, the number of dimensions is consistent for all nodes and hence, the computation times per node too.
+Note, that the stochastic dimensions have been removed completely in the experiments.
+
+\paragraph{Node Count}
+For lower time bounds the reach tree contains more nodes, than the \gls{plt} contains locations (before reduction).
+However, with increasing time bounds these numbers grow faster for the reach tree than for the \gls{plt}.
+For $\TimeBound = 20$ the reach tree contains 33\% more nodes than the \gls{plt} contains locations before the reduction.
+
+The different growth rates can be explained with the following.
+In \cite{plt-simulation}, some of the possible reductions are already applied during construction, which leads to fewer locations being generated.
+By doing this, they achieve a reduction of up to 64.5\% generated nodes over a previous implementation proposed in \cite{hpng-state-space}.
+This percentage grows with increasing time bounds.
+A similar optimization is not available in the HyPro version used in RealySt.
+
+Note, that without the adaptions to the \gls{sac} explained in \Cref{ssec:system-and-model-description} the number of nodes in the reach tree is up to 160 times bigger.
+Such an increase directly translates to the compilation times, because the compilation times per node are constant.
+This led to the construction not terminating within 24 hours for the time bounds 16 and upwards.
+% MAYBE provide data
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.8\linewidth]{tikz/efficiency/efficiency}
+    \caption[Water Tank simulation runtimes]{
+        Comparison between the \acrshort{plt} and \acrshort{sac} simulations in terms of runtime per training run (left) and runtime per simulation run (right).
+        The times (y-axis) for the time bounds 8 to 11 (x-axis) are calculated based on the data for the scheduler class $\SchedulersNPDH$ in \Cref{tab:simulation-comp-7-11-part1}.
+        Source: own representation, \acrshort{plt} data from \cite{plt-simulation}.
+    }
+    \label{fig:tank-comp-time-per-run}
+\end{figure}
+
+
+The reduction of the Reach Tree removes about 75\% of nodes for all time bounds.
+Note, that for $\TimeBound = 7$ the goal is unreachable and hence, the tree cut entirely.
+This is not the case for the \gls{plt}, indicating that reach tree reduction is more effective.
+One part of the reduction of each \gls{plt} is done during construction and the other part afterwards.
+The entire reduction prevents the generation of or removes about 75\% of the nodes as shown in \cite{plt-simulation}. 
+Hence, for all time bounds other than 7, the reductions of reach tree and \gls{plt} are equally effective.
+
+\paragraph{Summary}
+The computation time of a reach tree is several orders of magnitude larger than the computation time of the corresponding \gls{plt}.
+This is due to the higher computation time per node and the larger number of generated nodes.
+The difference becomes even more pronounced when considering that the reach tree was constructed using sixteen threads, whereas the \gls{plt} generation was single-threaded.
+Furthermore, the reach tree does not include stochastic dimensions, while the \gls{plt} does.
+Note, that the \gls{sac} can express continuous nondeterminism, which \glspl{hpng} cannot. % MAYBE move to conclusion/verdict
+This makes the reach tree a more expressive representation suitable for a wider range of hybrid systems.
+
+\begin{table}[t]
+    \small
+    \renewcommand{\arraystretch}{1.1}
+    \centering
+    \begin{tabular}{ccccccc}
+        \hline
+        \hline
+        Simulation & $\TimeBound$ & 7 & 8 & 9 & 10 & 11 \\                                                     
+        \hline                                                                                                     
+        \hline                                                                                                      
+        \multicolumn{7}{c}{discrete-history non-prophetic (5000 \emph{training runs}, $\Granularity = 1$)} \\                           
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{plt}}            & midpoint    & 0.000     & 0.531     & 0.622     & 0.645     & 0.734     \\
+                                        & train. time & 0.004s    & 0.004s    & 0.005s    & 0.005s    & 0.006s    \\
+                                        & sim. time   & 0.005s    & 0.074s    & 0.074s    & 0.073s    & 0.067s    \\
+                                        & sim. runs   & 1000      & 16530     & 15610     & 15198     & 12954     \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{sac}}            & midpoint    & 0.000     & 0.530     & 0.627     & 0.644     & 0.736     \\
+                                        & train. time & 0.009s    & 0.011s    & 0.012s    & 0.013s    & 0.014s    \\
+                                        & sim. time   & 0.001s    & 0.027s    & 0.033s    & 0.035s    & 0.028s    \\
+                                        & sim. runs   & 1000      & 16531     & 15527     & 15218     & 12899     \\
+        \hline                                                                                                                              
+        \multirow{4}{*}{\makecell{\gls{sac}\\(guided)}}  
+                                        & midpoint    & 0.000     & 0.536     & 0.628     & 0.639     & 0.738     \\
+                                        & train. time & 0.000s    & 0.009s    & 0.010s    & 0.010s    & 0.012s    \\
+                                        & sim. time   & 0.000s    & 0.024s    & 0.029s    & 0.030s    & 0.025s    \\
+                                        & sim. runs   & 0         & 16506     & 15504     & 15304     & 12842     \\
+        \hline                                                                                                      
+        \hline                                                                                                      
+        \multicolumn{7}{c}{memoryless non-prophetic (5000 \emph{training runs}, $\Granularity = 1$)} \\                           
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{plt}}            & midpoint    & 0.000     & 0.529     & 0.626     & 0.650     & 0.737     \\
+                                        & train. time & 0.005s    & 0.006s    & 0.006s    & 0.007s    & 0.007s    \\
+                                        & sim. time   & 0.005s    & 0.077s    & 0.075s    & 0.073s    & 0.063s    \\
+                                        & sim. runs   & 1000      & 16535     & 15535     & 15107     & 12875     \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{sac}}            & midpoint    & 0.000     & 0.531     & 0.624     & 0.643     & 0.730     \\
+                                        & train. time & 0.009s    & 0.010s    & 0.011s    & 0.012s    & 0.013s    \\
+                                        & sim. time   & 0.001s    & 0.026s    & 0.031s    & 0.033s    & 0.027s    \\
+                                        & sim. runs   & 1000      & 16526     & 15585     & 15229     & 13081     \\
+        \hline                                                                                                                              
+        \multirow{4}{*}{\makecell{\gls{sac}\\(guided)}}  
+                                        & midpoint    & 0.000     & 0.530     & 0.625     & \cellcolor{lightgray!50!white} 0.563     & \cellcolor{lightgray!50!white} 0.640     \\
+                                        & train. time & 0.000s    & 0.008s    & 0.010s    & \cellcolor{lightgray!50!white} 0.010s    & \cellcolor{lightgray!50!white} 0.011s    \\
+                                        & sim. time   & 0.000s    & 0.023s    & 0.028s    & \cellcolor{lightgray!50!white} 0.023s    & \cellcolor{lightgray!50!white} 0.029s    \\
+                                        & sim. runs   & 0         & 16529     & 15557     & \cellcolor{lightgray!50!white} 16320     & \cellcolor{lightgray!50!white} 15296     \\
+        \hline                                                                                                      
+        \hline                                                                                                                                                                                                            
+    \end{tabular}
+    \caption[Water tank simulation data for time bounds 7-11 (1)]{
+        Comparison between \gls{plt} and reach trees of the water tank example for the time bounds 7 to 11.
+        The highlighted cells are outliers.
+        Source: \gls{plt} data from \cite{plt-simulation}, \gls{sac} data from this work.
+    }
+    \label{tab:simulation-comp-7-11-part1}
+\end{table}
+
+
+\subsection{SAC and PLT Simulation Comparison}\label{ssec:comparing-sac-and-plt-simulations}
+In this subsection the \gls{plt} and (guided) \gls{sac} simulations are compared in terms of \emph{efficiency}, \emph{accuracy} and \emph{consistency}.
+The results are presented in the \Crefrange{tab:simulation-comp-7-11-part1}{tab:simulation-comp-12-20}.
+Each table contains the results for two scheduler classes for different time bounds.
+For each scheduler class the amount of performed training runs is annotated.
+The granularity used in the \gls{sac} simulations is additionally annotated.
+The \gls{sac} simulations were configured with \FontCode{--simulation-executions 25}.
+With this 25 results were generated consecutively in one program call.
+Hence, the results are still reproducible.
+The data is used to evaluate the consistency of the simulators.
+
+\begin{table}[t]
+    \small
+    \renewcommand{\arraystretch}{1.1}
+    \centering
+    \begin{tabular}{ccccccc}
+        \hline
+        \hline
+        Simulation & $\TimeBound$ & 7 & 8 & 9 & 10 & 11 \\                                                     
+        \hline                                                                                                      
+        \hline                                                                                                      
+        \multicolumn{7}{c}{memoryless semi-prophetic (20000 \emph{training runs}, $\Granularity = 0.5$)} \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{plt}}            & midpoint    & 0.000     & 0.594     & 0.646     & 0.650     & 0.738     \\
+                                        & train. time & 0.035s    & 0.041s    & 0.044s    & 0.044s    & 0.046s    \\
+                                        & sim. time   & 0.005s    & 0.079s    & 0.076s    & 0.076s    & 0.066s    \\
+                                        & sim. runs   & 1000      & 16005     & 15176     & 15105     & 12844     \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{sac}}            & midpoint    & 0.000     & 0.599     & 0.645     & 0.649     & 0.750     \\
+                                        & train. time & 0.050s    & 0.056s    & 0.062s    & 0.068s    & 0.073s    \\
+                                        & sim. time   & 0.002s    & 0.035s    & 0.036s    & 0.038s    & 0.034s    \\
+                                        & sim. runs   & 1000      & 15944     & 15191     & 15122     & 12463     \\
+        \hline                                                                                                                              
+        \multirow{4}{*}{\makecell{\gls{sac}\\(guided)}}     
+                                        & midpoint    & 0.000     & 0.591     & 0.644     & 0.640     & 0.742     \\
+                                        & train. time & 0.000s    & 0.040s    & 0.048s    & 0.048s    & 0.055s    \\
+                                        & sim. time   & 0.000s    & 0.028s    & 0.028s    & 0.028s    & 0.028s    \\
+                                        & sim. runs   & 0         & 16034     & 15217     & 15283     & 12712     \\
+        \hline                                                                                                      
+        \hline                                                                                                      
+        \multicolumn{7}{c}{history-dependent semi-prophetic (1000000 \emph{training runs}, $\Granularity = 0.5$)} \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{plt}}            & midpoint    & 0.000     & 0.600     & 0.649     & 0.648     & 0.770     \\
+                                        & train. time & 1.428s    & 1.713s    & 1.873s    & 1.913s    & 2.086s    \\
+                                        & sim. time   & 0.005s    & 0.076s    & 0.073s    & 0.075s    & 0.060s    \\
+                                        & sim. runs   & 1000      & 15931     & 15126     & 15131     & 11742     \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{sac}}            & midpoint    & 0.000     & 0.601     & 0.653     & 0.655     & 0.778     \\
+                                        & train. time & 2.482s    & 2.857s    & 3.192s    & 3.732s    & 4.060s    \\
+                                        & sim. time   & 0.001s    & 0.035s    & 0.036s    & 0.045s    & 0.035s    \\
+                                        & sim. runs   & 1000      & 15915     & 15029     & 15029     & 11457     \\
+        \hline                                                                                                                              
+        \multirow{4}{*}{\makecell{\gls{sac}\\(guided)}}     
+                                        & midpoint    & 0.000     & 0.608     & 0.647     & 0.650     & 0.783     \\
+                                        & train. time & 0.000s    & 2.180s    & 2.639s    & 2.680s    & 3.173s    \\
+                                        & sim. time   & 0.000s    & 0.028s    & 0.030s    & 0.029s    & 0.028s    \\
+                                        & sim. runs   & 0         & 15821     & 15156     & 15093     & 11639     \\
+        \hline                                                                                                      
+        \hline                                                                                                      
+    \end{tabular}
+    \caption[Water tank simulation data for time bounds 7-11 (2)]{
+        Comparison between \gls{plt} and reach trees of the water tank example for the time bounds 7 to 11.
+        Source: \gls{plt} data from \cite{plt-simulation}, \gls{sac} data from this work.
+    }
+    \label{tab:simulation-comp-7-11-part2}
+\end{table}
+
+\paragraph{General Results} % TODO maybe remove
+For all three simulations, the times per training episode and simulation run directly correlate with the time bound.
+This is, because the length of each run of the \gls{sac} increases with longer run durations being possible.
+Hence, more extensions to the run have to be selected and applied during each episode/run.
+Also, with increasing time bounds the estimated reachability probabilities increase.
+This indicates that, on average, the valves drain water at a lower rate than the inflow rate.
+Therefore, the water level rises over time and hence, the probability of it reaching 18 grows with increasing time bounds.
+The amount of simulation runs strongly correlates between the simulations.
+Hence, the differing choices of confidence interval types did not affect the amount of runs significantly.
+
+\begin{table}[t]
+    \small
+    \renewcommand{\arraystretch}{1.1}
+    \centering
+    \begin{tabular}{ccccccc}
+        \hline
+        \hline
+        Simulation & $\TimeBound$ & 12 & 14 & 16 & 18 & 20 \\                                                     
+        \hline                                                                                                      
+        \hline                                                                                                      
+        \multicolumn{7}{c}{memoryless non-prophetic (1000000 \emph{training runs})} \\                              
+        \hline                                                                                                      
+        \multirow{3}{*}{\gls{plt}}            & midpoint    & 0.830     & 0.870     & 0.936     & 0.952     & 0.974     \\
+                                        & train. time & 1.51s     & 1.57s     & 1.68s     & 1.75s     & 1.87s     \\
+                                        & sim. time   & 0.05s     & 0.04s     & 0.02s     & 0.02s     & 0.01s     \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{sac}}            & midpoint    & 0.836     & 0.869     & 0.940     & 0.969     & 0.983     \\
+                                        & train. time & 2.782s    & 2.998s    & 3.034s    & 3.083s    & 3.141s    \\
+                                        & sim. time   & 0.020s    & 0.019s    & 0.009s    & 0.004s    & 0.002s    \\
+                                        & sim. runs   & 9076      & 7546      & 3722      & 2013      & 1084      \\
+        \hline                                                                                                                              
+        \multirow{4}{*}{\makecell{\gls{sac}\\(guided)}}     
+                                        & midpoint    & 0.833     & 0.869     & 0.937     & 0.961     & 0.982     \\
+                                        & train. time & 2.650s    & 2.791s    & 3.076s    & 3.115s    & 3.253s    \\
+                                        & sim. time   & 0.019s    & 0.019s    & 0.010s    & 0.005s    & 0.003s    \\
+                                        & sim. runs   & 9251      & 7549      & 3912      & 2462      & 1198      \\
+        \hline                                                                                                      
+        \hline                                                                                                      
+        \multicolumn{7}{c}{memoryless semi-prophetic (1000000 \emph{training runs})} \\                                  
+        \hline                                                                                                      
+        \multirow{3}{*}{\gls{plt}}            & midpoint    & 0.861     & 0.890     & 0.939     & 0.965     & 0.979     \\
+                                        & train. time & 2.44s     & 2.51s     & 2.65s     & 2.74s     & 2.88s     \\
+                                        & sim. time   & 0.04s     & 0.04s     & 0.02s     & 0.01s     & 0.01s     \\
+        \hline                                                                                                      
+        \multirow{4}{*}{\gls{sac}}            & midpoint    & 0.866     & 0.892     & 0.957     & 0.965     & 0.980     \\
+                                        & train. time & 3.637s    & 4.073s    & 4.265s    & 4.401s    & 4.429s    \\
+                                        & sim. time   & 0.021s    & 0.020s    & 0.008s    & 0.007s    & 0.004s    \\
+                                        & sim. runs   & 7681      & 6383      & 2749      & 2263      & 1301      \\
+        \hline                                                                                                                              
+        \multirow{4}{*}{\makecell{\gls{sac}\\(guided)}}     
+                                        & midpoint    & 0.858     & 0.895     & 0.952     & 0.968     & 0.984     \\
+                                        & train. time & 3.374s    & 3.666s    & 4.232s    & 4.575s    & 4.975s    \\
+                                        & sim. time   & 0.021s    & 0.017s    & 0.010s    & 0.007s    & 0.003s    \\
+                                        & sim. runs   & 8082      & 6246      & 3007      & 2059      & 1054      \\
+        \hline                                                                                                      
+        \hline                                                                                                      
+    \end{tabular}
+    \caption[Water tank simulation data for time bounds 8-20]{
+        Comparison between \gls{plt} and reach trees of the water tank example for the time bounds 12 to 20 in steps of 2.
+        Source: \gls{plt} data from \cite{plt-simulation}, \gls{sac} data from this work.
+    }
+    \label{tab:simulation-comp-12-20}
+\end{table}
+
+
+\paragraph{Efficiency}
+First, the impact of using the reach tree as guidance in the \gls{sac} simulation is evaluated.
+For lower time bounds, guidance benefits the performance.
+This is because it enables premature termination of runs, which would never lead to a goal state.
+Hence, less run extensions have to be computed, which leads to lower runtimes. 
+For time bounds of 14 and higher, the guidance harms the performance.
+This is due to the memory sizes of the reach trees.
+For large time bounds these contain an enormous amount of nodes as already seen in \Cref{tab:ssr-comp-12-20}.
+However, the amount of locations in the \gls{sac} is independent of the time bound.
+At a certain size, the reach trees do not fit into the same cache level as the \gls{sac} itself.
+This leads to higher memory latencies, which negatively impact the runtime.
+
+Next, the \gls{plt} simulation is compared to the \gls{sac} simulations.
+The \gls{plt} simulation outperforms both the guided and unguided \gls{sac} simulations in terms of training time.
+This is because the Q-tables of the former are less complex than the ones of the latter.
+As a lot of information is packed into the reach tree, a discretized state can be uniquely described by fewer data.
+In contrast, for \gls{sac} simulations, every component of the \gls{sac} state has to be discretized and packaged into a discrete state.
+As \glspl{hpng} only exhibit discrete non-determinism, only conflicting transitions have to be evaluated as actions.
+Additionally, these transitions are discrete by definition and can be distinguished by a single identifier.
+In contrast, the conflicting actions in the \gls{sac} simulations may contain multiple expressions of the same jump, each with a different reset.
+Hence, not only are the discrete states and actions more complex for \gls{sac} simulations, but there is also a larger variety.
+Consequently, this leads to higher runtimes.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{tikz/instability/11}
+    \caption[Consistency of Q-learning]{
+        Ordered midpoints with confidence intervals of 25 executions of the \gls{sac} simulations for time bound 11 and different scheduler classes.
+        Midpoints of other tools are indicated as lines.
+        Source: own representation with data for other tools from \cite{plt-simulation}.
+    }
+    \label{fig:consistency}
+\end{figure}
+
+In terms of time per simulation run, the \gls{sac} simulations outperform the \gls{plt} simulation.
+A representation of these times for the scheduler class $\SchedulersNPDH$ is given in \Cref{fig:tank-comp-time-per-run}.
+The results match the ones for the other presented scheduler classes.
+These results are based on the employed types of confidence intervals.
+Using Student's $t$-distribution is more computationally intensive than using normal approximation.
+In fact, if Student's $t$-distribution is used for the \gls{sac} simulation, the differences in runtimes between the simulations follow the one for the training runs.
+
+Note, that for \gls{sac}, the runtimes per simulation run are lower than the ones per training run.
+This is due to the usage of the Q-tables.
+While in both cases the Q-tables are read, they are also written to during training.
+The latter leads to reallocations of memory, when new entries are added and hence, increased runtimes.
+Likely, the same is true for \gls{plt}, which, however, is overshadowed by the computational cost of the confidence intervals.
+
+\paragraph{Quality}
+In most of the test cases all simulations compute nearly identical midpoints.
+However, there are a few outliers.
+With a memoryless non-prophetic scheduler the guided \gls{sac} simulation significantly underestimates the reachability probability compared to the other simulations for the time bounds 10 and 11.
+The respective cells are highlighted in \Cref{tab:simulation-comp-7-11-part1}.
+These outliers are a result of the Q-learning agent not being able to learn optimal decisions within the amount of training episodes.
+However, this is not the case for all executions of the simulation and also occurs for the unguided simulation on the \gls{sac}.
+This is further explained in the next paragraph.
+
+\paragraph{Consistency}
+The Q-learning agents were not able to consistently learn optimal decisions.
+This is illustrated in \Cref{fig:consistency}.
+It shows the ordered midpoints with confidence intervals of 25 executions of the \gls{sac} simulations for all test cases with time bound 11.
+Additionally, the analytically calculated and estimated reachability probabilities of different tools evaluated in \cite{plt-simulation} are indicated.
+This includes the already represented \gls{plt} data.
+\gls{hpng} and Flowpipe are exact methods and modes ML is a simulation tool.
+Clearly, there are outliers in both the guided and the unguided \gls{sac} simulation.
+The outliers highlighted in \Cref{tab:simulation-comp-7-11-part1} are one of the two in the respective plot of \Cref{fig:consistency}.
+Additionally, there likely is an outlier in the \gls{plt} simulation for time bound 11 with history-dependent prophetic schedulers as it differs a lot from the exact result and does not intersect many confidence intervals.
+Aside from the outliers, the \gls{plt} results do not exceed the upper bound of any confidence interval.
+Additionally, all confidence intervals include the exact results from \gls{hpng} and Flowpipe.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.7\linewidth]{tikz/synth/nondet}
+    \caption[\glsentryshort{sac} for synthetic benchmark]{
+        The \gls{sac} for the synthetic benchmark.
+        Source: own representation based on the framework of \cite{rar-journal}.
+    }
+    \label{fig:cont-nondet-sac}
+\end{figure}
+
+\section{Synthetic Benchmark}\label{sec:synthetic-benchmark}
+In this section an additional benchmark is introduced.
+It was created, in order to evaluate the correctness of the discretization and Q-learning approach proposed in this work.
+This benchmark can be executed by passing \FontCode{-b SYNTHETIC} and \FontCode{-m B} to RealySt.
+First, the evaluated \gls{sac} is described.
+Then, the expected results are outlined, followed by the presentation of the observed results.
+
+\paragraph{Description}
+\Cref{fig:cont-nondet-sac} shows the \gls{sac} evaluated in this benchmark.
+It is designed to include all forms of continuous nondeterminism inherent to \gls{sac}.
+The \gls{sac} consists of two variables: the time variable $t$ and the continuous variable $x$.
+The initial location is $\ell_\mathit{init}$, where $x$ is initialized nondeterministically within the interval $[0,2]$.
+Afterwards, $x$ evolves with a rate of $1$.
+A nonstochastic jump to $\ell_\mathit{goal}$ can occur while $x$ lies within $[4,6]$.
+When this transition is taken, $x$ is reset nondeterministically to a value within $[0,2]$.
+Additionally, the automaton includes a random clock $r$, whose expiration triggers a stochastic jump to $\ell_\mathit{fail}$.
+
+\paragraph{Expected Results}
+The goal states, which are used for this benchmark are defined by $\GoalLocs = {\ell_\mathit{goal}}$ and $\GoalVals = \{\Valuation \in \RealNums^2 \mid \Valuation_\project{x} = 0\}$.
+The goal location can only be reached by taking the nonstochastic jump before $r$ expires.
+Therefore, the optimal strategy is to take this jump as early as possible.
+This means $x$ should be initialized with $2$ and the jump should be taken as soon as $x$ reaches $4$.
+Consequently, the time spent in $\ell_\mathit{init}$ is minimized to $2$.
+In this benchmark, the expiration times of $r$ follow a uniform distribution over $[0,4]$.
+Hence, the maximal reachability probability is $0.5$.
+Moreover, when taking the jump, $x$ must be reset to $0$, as this is the only value satisfying the goal valuation.
+
+\paragraph{Observed Results}
+A memoryless non-prophetic scheduler was used for the simulation.
+The corresponding Q-learning agent was trained for 100000 episodes with a granularity of $\Granularity = 0.5$.
+The learning rate was set to $\alpha = 0.02$, while all other parameters followed the ones in \Cref{tab:comp-simulation-parameters}.
+To verify consistency, 25 consecutive simulation runs were performed.
+In all cases, the computed confidence intervals contained the expected probability of $0.5$.
+This confirms the correctness of the discretization and Q-learning approach proposed in this work.
+
+\end{document}

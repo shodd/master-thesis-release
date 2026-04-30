@@ -1,0 +1,272 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\chapter{Implementation}\label{cha:impl}
+The goal of this work is to develop a simulator for \glspl{sac}. 
+This chapter describes the design decisions and implementation details, which were guided by three main objectives:
+\begin{enumerate}
+    \item Make use of existing data structures and algorithms. 
+        This reduces development time and improves maintainability.
+    \item Provide configurability and reproducibility.
+        This makes the simulator applicable to a wider range of scenarios and enables verification in an academic context.
+    \item Focus on efficiency. 
+        This further enhances the advantage of simulation by enabling rapid evaluation of hybrid systems.
+\end{enumerate}
+First, \Cref{sec:integration-into-existing-frameworks} introduces the external frameworks utilized in this work, including \emph{HyPro} and \emph{RealySt}. 
+Then, the configuration options and pseudo-randomness of the simulator are presented in \Cref{sec:configurability-and-reproducibility}.
+Finally, in \Cref{sec:efficient-design}, the design decisions are presented, which improve the efficiency of the simulation.
+
+\section{Integration into Existing Frameworks}\label{sec:integration-into-existing-frameworks}
+This work's simulator for \glspl{sac} is built on top of existing libraries and tools.
+This way not every data structure and algorithm had to be written from the ground up.
+In this section these foundational libraries are introduced.
+Furthermore, it is explained how they are used for the implementation of the simulator.
+In \Cref{ssec:impl:hypro} \emph{HyPro} is introduced, which is used for state set representation and flowpipe construction.
+For the definition of  \glspl{sac} and reach tree creation, \emph{RealySt} is used as explained in \Cref{ssec:impl:realyst}.
+
+\subsection{HyPro}\label{ssec:impl:hypro}
+HyPro is a \FontCode{C++} library, which aims to simplify the development of analysis tools for hybrid systems \cite{hypro}.
+It offers a variety of state set representations, including boxes and convex polytopes.
+In addition to this, it provides different reachability analysis tools based on flowpipe construction.
+In this subsection the utilization of the components of HyPro for this works simulation is explained.
+
+\paragraph{Reachability}
+For the reachability analysis of  \glspl{sac} the \FontCode{RectangularAnalyzer} of HyPro is used.
+Via a \FontCode{Settings} instance, analysis parameters such as the global time and general jump bound can be set.
+However, in the case of this work, the time bound, and jump bound are handled via a dedicated time variable and the unrollment.
+The analyzer can operate as single- or multithreaded depending on the performance requirements.
+
+\paragraph{Rectangles and Boxes}
+For the creation of rectangles, the \FontCode{Box} class of HyPro is used.
+An instance contains a \FontCode{carl::Interval} for each variable.
+The interval is part of \emph{CArL - the Computer ARithmetic and Logic library} \cite{carl-github}, which is a C++ library on which HyPro relies on.
+For the simulation, invariants and guards are represented by \FontCode{Box} instances, which are used for the computation of preimages as described in \Cref{alg:preimage-rectangle}.
+This way, the progression choices are computed.
+The initial states and resets are represented using \FontCode{Box} instances, which are discretized according to \Cref{ssec:discretizing-choices-in-sac}.
+Obviously, the discretized initial states and resets are created this way.
+
+\paragraph{Goal States}
+For the definition of goal states, the \FontCode{Condition} class of HyPro is used.
+That is HyPro's implementation of constraint sets of the form $A x \leq b$.
+These have the same form as the $\mathcal{H}$-representation of polyhedra.
+Hence, a \FontCode{Condition} is used to compute preimages as described in \Cref{alg:preimage-polyhedron}.
+This is used to compute the next goal event.
+
+\paragraph{Number Formats}
+HyPro is agnostic about the number representation used of its data structures and lets the integrator decide.
+In order to achieve exact results, rational numbers can be used, such as \texttt{mpq\_class} from the \emph{GNU Multiple Precision Arithmetic Library}.
+For faster but potentially erroneous computations floating point numbers can be used, such as \texttt{double} from the \texttt{C++} standard.
+In the context of this work's simulation, \texttt{double} is used as it matches the simulation's concept of being fast at the cost of exactness.
+The flowpipe construction cannot be computed based on \FontCode{double}, because its dependencies rely on \FontCode{mpq\_class} specific functionality.
+
+\subsection{RealySt}\label{ssec:impl:realyst}
+RealySt is a program written in \FontCode{C++}, which provides the ability to perform reachability analysis of different subclasses of \emph{Stochastic Hybrid Automata (SHA)}.
+For this purpose, it offers functionality like automatic unrollment (\Cref{alg:unrollment}), computation of maximal prophetic reachability probabilities and generation of a maximal prophetic scheduler.
+In this subsection, it is explained, how this functionality is used within the \gls{sac} simulator, which is implemented within the RealySt code base.
+
+\paragraph{Model Creation}
+The \glspl{sac}, which are evaluated in this work are created using the \FontCode{StochasticHybridAutomaton} class of RealySt.
+Internally, the class makes use of the \FontCode{HybridAutomaton} class of HyPro.
+On top of this, it adds additional functionality for random clocks.
+The code is written in the \FontCode{modelcreator} \emph{CMake} target, which already includes other models.
+
+\paragraph{Reach Tree Creation}
+The creation of the reach tree is based on the flowpipe construction of HyPro.
+As explained in \Cref{ssec:reachability-analysis}, stochastic behavior is disregarded and hence, the underlying \FontCode{HybridAutomaton} of HyPro is used for the reach tree construction.
+Each node is a \FontCode{StochasticReachTreeNode}, which stores the jump leading to it and whether the goal states are intersected or not.
+This information is required for the implementation of the reach tree reduction, proposed in \Cref{alg:reach-tree-reduction}.
+
+\section{Configurability and Reproducibility}\label{sec:configurability-and-reproducibility}
+In this section, it is explained how the simulator can be configured and how results can be reproduced.
+First, in \Cref{ssec:cli-params}, the \emph{Command Line Interface (CLI)} parameters are introduced, which are used to control the behavior of the simulation.
+Then, it is explained how random samples for the expiration times are generated in \Cref{ssec:rng-impl}.  
+
+\subsection{CLI Parameters}\label{ssec:cli-params}
+The behavior of RealySt can be influenced by passing CLI arguments to it.
+Their definition and parsing is done using the popular \FontCode{CLI11} library for \FontCode{C++}.
+A required argument \FontCode{-t} or \FontCode{--timebound}, with which the time bound is set.
+There are several automata written in the code of the \FontCode{modelcreator}.
+To select the desired automaton to benchmark, its corresponding name can be passed by \FontCode{-b} or \FontCode{--benchmark}.
+With \FontCode{--expirations} the desired jump bound can be set.
+
+For the simulation, additional CLI parameters have been added.
+The parameters fall into one of five groups: Simulation, Scheduler, QLearning, Discretization and Utility.
+
+\paragraph{Simulation}
+The Simulation group houses the main parameter \FontCode{--simulate}, which accepts an unsigned integer and is used to enable the simulation.
+With the default value $0$ the simulation is not performed and the reachability analysis of RealySt is performed as usual.
+Aside from that a user can pass the values $1$ for simulation on the \gls{sac}, $2$ for simulation on the reach tree and $3$ for simulation on both data structures.
+With the parameter \FontCode{--simulation-episodes} the number of episodes of training the q-learning agent can be determined.
+Using the parameter \FontCode{--simulation-executions}, the amount of times the entire training and simulation procedure as a whole is executed.
+This helps to detect variances in performance over multiple runs.
+This includes runtimes and the effectiveness of different scheduler classes.
+
+\paragraph{Scheduler}
+The Scheduler group contains parameters, which change the behavior and capabilities of the scheduler.
+Each parameter accepts a list of case-insensitive keywords, which have a full and short form each.
+The parameter \FontCode{--scheduler-goal} accepts the values \FontCode{minimizing/min} and \FontCode{maximizing/max}, where the latter is the default.
+For minimizing schedulers the training rewards are swapped.
+This makes the agent train decisions which do not lead to goal states.
+The parameter \FontCode{--scheduler-scope} accepts the values \FontCode{prophetic/p} and \FontCode{non-prophetic/np}, where the former is the default.
+As the name suggest, this decides whether a scheduler has access to the current expiration times $\ExpTimeVec$ or not.
+The parameter \FontCode{--scheduler-history} accepts the values \FontCode{memoryless/ml}, \FontCode{discrete-history/dh} and \FontCode{history-dependent/hd}, where the latter is the default.
+These values decide upon the scheduler's knowledge about the history of the current run.
+Each parameter accepts lists of its respective keywords.
+This makes it possible to evaluate multiple schedulers with a singular program call.
+Hence, passing the arguments \FontCode{ --scheduler-scope p np --scheduler-history dh} leads to two schedulers being evaluated: maximizing prophetic discrete-history and maximizing non-prophetic discrete-history.
+The advantage of this is, that computationally expensive parts of the program outside the simulation do not have to be repeated for each scheduler.
+
+\paragraph{Q-Learning}
+Within the QLearning group the hyperparameters for Q-learning can be set.
+The parameters \FontCode{--q-learning-alpha} and \FontCode{--q-learning-gamma} can be used to set the respective q-learning parameter in the code.
+Each parameter accepts only one value unlike the scheduler parameters.
+Note, that the Q-learning parameter $\epsilon$ is not adjustable, as a fixed $\epsilon$ degradation is implemented as explained in \Cref{ssec:training-the-q-learning-agent}. 
+
+\paragraph{Discretization}
+The Discretization group contains parameters for controlling the behavior of discretization.
+The parameter \FontCode{--discretization-uniform-granularity} can be used to set the granularity, with which the valuation, expiration times and enabling time steps are discretized.
+
+\paragraph{Utility}
+The Utility group contains parameters, which do not affect the behavior of the simulation itself.
+They enable additional functionality, to visualize the components of the simulation.
+If the \FontCode{--simulation-util-print-q-table} flag is set, then a human-readable form of the q-tables is logged at the end of training.
+This can be used to analyze differently trained agents and to get insights in their behavior.
+The random number generators in this work use a fixed seed as explained in \Cref{ssec:rng-impl}.
+This way, results are reproducible. 
+If the \FontCode{--simulation-util-random-seed} is set, then a random seed will be used instead.
+Obviously, this is designed for operational usage as it makes any results practically irreproducible.
+
+\subsection{Drawing Expiration Times}\label{ssec:rng-impl}
+Recall, that each random clock has an expiration time.
+These expiration times are important for the computation of the next expiration event.
+The expiration times follow the distribution of their respective random clock.
+Hence, the simulation requires the generation of values which follow some continuous distribution.
+This is implemented using the \emph{Boost Random} library and \FontCode{Distribution} class of RealySt.
+
+\paragraph{Boost Random}
+The \emph{Boost C++ Libraries} are open source, peer-reviewed, portable and free \cite{boost-homepage}.
+They provide a wide range of robust, portable, and widely used solutions for many programming tasks.
+This includes their \emph{Random} library, which provides functionality for generating random numbers and their mapping to many types of distributions.
+Because of this and it being already included in RealySt, it was chosen for the implementation.
+All its contents are part of the \FontCode{boost::random} namespace, which is omitted in this subsection.
+One of the aforementioned generators is the \FontCode{mt19937}, which is an implementation of the Mersenne Twister 19937 pseudorandom number generator \cite{mt19937}.
+It produces 32-bit integers, which appear to be random, but follow a deterministic algorithm under the hood based on an underlying 32-bit integer.
+That underlying integer can be set with the \FontCode{mt19937::seed} method.
+Because of the determinism, two generators seeded with the same number, will always produce the same sequence of ``random'' numbers.
+Together with one of the libraries distributions a \FontCode{variate\_generator} can be instantiated, which produces pseudorandom values following that distribution when called upon.
+These distributions include \FontCode{uniform\_distribution}, \FontCode{normal\_distribution}, \FontCode{exponential\_distribution} and many others.  
+
+\paragraph{Distributions in RealySt}
+RealySt provides a plethora of different continuous distributions based on its \FontCode{Distribution} class.
+A \FontCode{Distribution} instance is assigned to each random clock.
+Prior to this work the class did not provide the ability to generate random values.
+Hence, the class was extended with an instance of \FontCode{mt19937}.
+This way, each \FontCode{Distribution} instance has its own pseudorandom number generator.
+To enable reproducibility, the \FontCode{mt19937} are seeded with the fixed value \FontCode{DISTRIBUTION\_SEED}.
+To prevent, that every distribution produces the same sequence of values each seed is offset by \FontCode{DISTRIBUTION\_SEED\_OFFSET}, which is incremented with each usage.
+Hence, the actual seed becomes
+\begin{center}
+    \FontCode{DISTRIBUTION\_SEED + (++DISTRIBUTION\_SEED\_OFFSET)}.
+\end{center}
+Different types of distributions are implemented by inheriting from \FontCode{Distribution}.
+Upon construction, these instantiate their own \FontCode{variate\_generator} based on their distribution type.
+When calling the \FontCode{virtual} method \FontCode{Distribution::draw} a random sample is generated and returned by via \FontCode{variate\_generator::operator()}.
+
+\section{Efficient Design}\label{sec:efficient-design}
+In this section, the design decisions are explained, which lead to a more efficient simulator.
+First, it is described how the state of the \gls{sac} is stored during simulation in \Cref{ssec:storing-the-state}.
+Then, in \Cref{ssec:discretization-and-q-tables}, it is explained, how the Q-tables are implemented.
+
+\subsection{Storing the State}\label{ssec:storing-the-state}
+The simulation needs to keep track of the state of the \gls{sac}.
+Hence, that state is implemented in the \FontCode{State} class.
+Naturally, it contains all the fields equivalent to the components of a state of a \gls{sac} being location, valuation, durations of enabledness and expiration times.
+It also provides the functionality for computing the progression choices, the next stochastic jump and the next goal intersection as explained in \Cref{ssec:events}.
+
+% MAYBE write about class level fields and keeping track of history
+
+\paragraph{Data types}
+The \FontCode{State} class is templated with a \FontCode{SimulationNumber} typename.
+This is the type of the time, valuation, expiration times and time steps.
+The idea of simulation is to provide results quickly at the cost of exactness.
+Hence, the data type \FontCode{double} of the \FontCode{C++} standard is a good choice for the \FontCode{SimulationNumber}.
+Operations on a \FontCode{double} are magnitudes faster than ones on the exact \FontCode{mpq\_class}, depending on the value and type of operation.
+The downside of the \FontCode{double} are potential rounding errors.
+These, however, can be mitigated by clamping the values into the respective rectangles after each flow and jump.
+
+\paragraph{Status}
+The state contains an internal \FontCode{State::Status}, which is an enum class holding the values \FontCode{CLEAN}, \FontCode{RANDOMIZED}, \FontCode{READY}, \FontCode{EXPLORED}, \FontCode{FAILURE} and \FontCode{SUCCESS}.
+A \FontCode{CLEAN} state does not hold any data about the state of the corresponding \gls{sac}.
+By calling \FontCode{State::randomize} the expiration times can be drawn, and the state becomes \FontCode{RANDOMIZED}.
+By passing an initial location and valuation to \FontCode{Steam::initialize} the state becomes \FontCode{READY}.  
+The expiration times are drawn before the initialization, because, this way, prophetic q-learning agents can base their decision on the already drawn expiration times.
+The progression choices, next stochastic jump and goal intersection can be computed by calling \FontCode{State::explore} on a \FontCode{READY} state.
+Hereby, the caller must pass a node from the unified data structure in order to determine, which edges and goals are tested.
+The intersections with the locations invariants, the edges' guards and goal states are computed according to \Cref{alg:explore}.
+If none of the above exists, the status of the state becomes \FontCode{FAILURE} and \FontCode{EXPLORED} otherwise.
+The data on state of the \gls{sac} can be updated by passing a progression choice to the \FontCode{State::progress} method of a \FontCode{EXPLORED} state.
+Hereby, it is checked, which event has the smallest time step: the progression choice, the next stochastic jump or the next goal intersection.
+In case of the latter the status of the state becomes \FontCode{SUCCESS}.
+Otherwise, the flow for the respective time step and the corresponding jump is performed.
+However, if the $\bot$ progression choice is passed and there is no stochastic jump or goal intersection the status of the state becomes \FontCode{FAILURE}.
+Otherwise, the state becomes \FontCode{READY} again.
+In a terminal state (\FontCode{SUCCESS} or \FontCode{FAILURE}) the \FontCode{State::reset} method can be called.
+If done so, all data of the state is deleted and the status set to \FontCode{CLEAN}.
+
+\subsection{Efficient Q-Tables}\label{ssec:discretization-and-q-tables}
+With an efficient implementation of the simulation the advantage of it being fast can further be leveraged.
+The Q-tables are accessed in multiple times for every extension of a run within training and simulation.
+Hence, an efficient implementation of the Q-tables is crucial for the overall efficiency of the simulation.
+
+\paragraph{Discrete Datatypes}
+When implementing the Q-tables it is important to be able to compare different discretized states and actions.
+As an example, consider this implementation
+\begin{center}
+    \lstinline!std::map<DiscState, std::map<DiscAction, double>> q_table;!.
+\end{center}
+In order to find the correct entry for a \lstinline!DiscState! and\lstinline!DiscAction!, these have to be compared against the entries of \lstinline!q_table!.
+In the continuous state the valuation is stored as \lstinline!std::vector<double>!.
+As explained in \Cref{ssec:discretizing-choices-in-sac}, it is discretized using the granularity $\Granularity$, which is \lstinline!double granularity! in the code.
+Considering some \lstinline!value! of the valuation this results in the code
+\begin{center}
+    \lstinline!granularity * std::floor( value / granularity );!.
+\end{center}
+When using floating point numbers like \lstinline!double! it is possible that rounding errors in mathematical operations occur.
+This could result in mathematical equal discretizations to be different by small offsets in data.
+Hence, the discretized valuation is stored using \lstinline!int! resulting in
+\begin{center}
+    \lstinline!std::static_cast<int>( std::floor( value / granularity ) );!.
+\end{center}
+Only when applied within the \lstinline!progress! function, the discretized values are multiplied with \lstinline!granularity!.
+The same method is applied to the expiration times.
+
+\paragraph{Hashing}
+The Q-tables are implemented using the \lstinline!std::unordered_map! from the \FontCode{C++} \emph{Standard Template Library} (STL).
+That is the implementation of a \emph{hash map}.
+This is done by defining a custom hashing class and using it in the maps as in the code below.
+\begin{lstlisting}
+using DiscActionMap = std::unordered_map<DiscAction, double, DiscActionHasher>;
+std::unordered_map<DiscState, DiscActionMap, DiscStateHasher> q_table;
+\end{lstlisting}
+The advantages of using \lstinline!std::unordered_map! over \lstinline!std::map! lie in the computational complexities.
+The lookup, insertion and erasure of elements in \lstinline!std::map! is done in $\BigO(\log n)$.
+In the case of \lstinline!std::unordered_map! this is only $\BigO(1)$ on average.
+The hashers above use \lstinline!hash_combine! from the Boost libraries to create hashes based on every field of the respective class.
+
+\paragraph{Initial States and Resets}
+The initial states and resets of a \gls{sac} do not change based on the current run.
+Hence, they can be discretized once, stored globally and distinguished by their pointers.
+This has three advantages.
+\begin{enumerate}
+    \item The discretizations are only run once and not whenever needed.
+    \item Pointers require less space than the actual objects.
+    \item Pointers can be hashed and compared more efficiently.
+\end{enumerate}
+When the respective initialization/reset has to be applied, the pointer is dereferenced and the data can be used.
+An example C++ implementation is given in \Cref{fig:disc-example-code}.
+
+
+\ifSubfilesClassLoaded{\printbibliography}
+
+\end{document}

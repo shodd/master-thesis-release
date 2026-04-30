@@ -1,0 +1,45 @@
+\documentclass[tikz]{standalone}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{filecontents*}{train-time.csv}
+timebound,sac,full,reduced,nodes-full,nodes-reduced
+7,3255,3710,3425,150,124
+8,3853,3907,3958,607,495
+9,4145,4455,4329,2279,1889
+10,4744,5102,4857,7366,6171
+11,5110,5581,5235,14244,11227
+12,5437,5846,5651,34002,24107
+14,5991,6368,6527,126805,100036
+16,6526,6585,6439,182043,182043
+18,6803,6489,6430,182043,182043
+20,7363,6558,6499,182043,182043
+\end{filecontents*}
+
+\begin{document}
+\begin{tikzpicture}
+
+    \def\mywidth{18cm}
+    \def\myheight{7cm}
+    
+    \begin{axis}[
+        ybar,
+        xlabel={$T_\mathit{max}$},
+        ylabel={time in seconds},
+        symbolic x coords={7,8,9,10,11,12,14,16,18,20},
+        xtick=data,
+        ymajorgrids=true,
+        ymin=3,
+        ymax=8,
+        width=\mywidth,
+        height=\myheight,
+        legend entries={full, reduced, sac},
+        legend pos={north west}
+    ]
+        \addplot table[x=timebound,y expr={\thisrow{full}/1000},col sep=comma] {train-time.csv};
+        \addplot table[x=timebound,y expr={\thisrow{reduced}/1000},col sep=comma] {train-time.csv};
+        \addplot table[x=timebound,y expr={\thisrow{sac}/1000},col sep=comma] {train-time.csv};
+    \end{axis}
+
+\end{tikzpicture}
+\end{document}

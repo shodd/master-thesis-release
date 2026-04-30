@@ -1,0 +1,985 @@
+\documentclass[../main.tex]{subfiles}
+
+\begin{document}
+
+\chapter{Methodology}\label{cha:algorithms}
+The main goal of this work is to develop a simulator for \glspl{sac}, which were defined in \Cref{ssec:sac}.
+A challenge is the inherent continuous nondeterminism of \glspl{sac}, introduced in \Cref{def:nondeterministic-choices-in-a-sac}.
+That nondeterminism can be resolved using Q-learning, as introduced in \Cref{ssec:q-learning}.
+With the nondeterminism resolved, a \gls{sac} becomes a \gls{des}, as described in \Cref{ssec:des}.
+In this section, it is described, how discrete-event simulation is employed to evaluate the \gls{des}.
+Hereby, a Q-learning agent is trained, to optimally resolve the nondeterminism.
+
+First, the used Q-learning agents are defined in \Cref{sec:discretizations-for-q-learning}.
+Then, the functionality of this work's simulator is presented in \Cref{sec:functionality-of-the-simulator}.
+
+\section{Resolving Nondeterminism with Q-Learning Agents}\label{sec:discretizations-for-q-learning}
+In this work, Q-learning is used to resolve the inherent continuous nondeterminism of \glspl{sac} as defined in \Cref{def:nondeterministic-choices-in-a-sac}.
+This approach comes with a challenge.
+Q-learning requires the state and action spaces of its Q-table to be finite \cite{q-learning}.
+However, the state space (set of all states/runs) and action space (nondeterministic choices) of a \gls{sac} are continuous.
+In this section, it is described how these spaces are discretized, such that Q-learning can be applied.
+Hereby, the methods described in \Cref{ssec:discretization} are utilized.
+With this, two Q-tables are defined:
+\begin{itemize}
+    \item $\QTable: \mathsf{S} \times \mathsf{A} \mapsto \RealNums$, the progression table and \label{def:q-table-signature}
+    \item $\InitQTable: \mathsf{S}_0 \times \mathsf{A}_0 \mapsto \RealNums$, the initialization table.
+\end{itemize}
+These tables are fundamentally different and hence, defined separately.
+
+In \cite{plt-simulation}, four scheduler classes have been introduced for simulation.
+These are more \emph{restricted} than the history-dependent prophetic ones presented in \Cref{def:scheduler}.
+In this section, they are adapted to \glspl{sac}.
+The spaces of the Q-tables are defined for each scheduler class individually.
+
+For this entire section assume a \gls{sac} $\SAC = (\SA,\Lab,\Distr,\Event)$ with $\abs{\Lab} = \StocDimensions$ and $\SA = (\Loc,\Var,\Inv,\Init,\Flow,\Jump)$ with $\abs{\Var} = \ContDimensions$ as described in \Cref{ssec:sac}.
+In this work, Q-learning is used in the context of time-bound simulation.
+Hence, assume some time bound $\TimeBound \in \RealPosNums$. 
+Let $\TimedStateSetSAC \subseteq \StateSetSAC$ be the set of all reachable states of $\SAC$ within $\TimeBound$.
+Let $\TimedRuns \subseteq \InitPaths$ be the set of all initial runs with duration at most $\TimeBound$, formally $\TimedRuns = \{ \pi \in \InitPaths \mid \PathDur(\pi) \leq \TimeBound \}$.
+Also, the restriction to flows, that durations of enabledness of random clocks must not exceed their expiration times is lifted, i.e. $\ClockDurations \leq \ExpTimeVec$ is removed from \Cref{rule:sac-flow}.
+
+First, the aforementioned scheduler classes are adapted to \glspl{sac} in \Cref{ssec:adapting-restricted-schedulers}.
+Then, in \Cref{ssec:discretizing-states-and-runs-of-sac}, it is explained how states of $\SAC$ are discretized and how this extends to runs of $\SAC$.
+The resulting spaces are used as state spaces for the Q-tables.
+Finally, \Cref{ssec:discretizing-choices-in-sac} shows how the continuous choice sets introduced in \Cref{def:nondeterministic-choices-in-a-sac} are discretized.
+The resulting spaces are used as the action spaces of the Q-tables.
+
+\subsection{Adapting Restricted Schedulers}\label{ssec:adapting-restricted-schedulers}
+In \Cref{ssec:schedulers}, the class of prophetic history-dependent schedulers has been introduced.
+However, there are many other schedulers classes defined in \cite{scheduler-hierarchy}.
+Of particular interest are scheduler classes evaluated in \cite{plt-simulation}.
+These were used in the context of simulation of \glspl{hpng}.
+In order to compare this work's results to \cite{plt-simulation}, the respective scheduler classes are adapted to \glspl{sac}.
+Then, their relation to Q-learning agents is shown.
+
+\paragraph{Classes}
+The authors of \cite{plt-simulation} evaluate the performance of four different scheduler classes.
+These differ in their ability to see the future and history.
+
+In regard to future sight the authors follow a different definition of prophetic schedulers and also introduce non-prophetic ones.
+The former only see the next expiration time of each random clock.
+In this work these types of schedulers is called \emph{semi-prophetic} in order to distinguish them from the prophetic ones defined in \Cref{def:scheduler}.
+A \emph{non-prophetic} scheduler does not have any future sight and hence, no knowledge about any of the expiration times. 
+
+The authors also classify schedulers based on their knowledge about the history.
+Just like in \Cref{def:scheduler}, a \emph{history-dependent} scheduler has knowledge about the entire run.
+A \emph{discrete-history} scheduler only has access to the sequence of visited locations.
+A \emph{memoryless} scheduler does not have any knowledge about the run.
+
+The two classifications are orthogonal to each other forming multiple scheduler classes.
+Following \cite{plt-simulation}, this work focuses on four of these: \emph{memoryless non-prophetic} $\SchedulersNPML$, \emph{memoryless semi-prophetic} $\SchedulersSPML$, \emph{discrete-history non-prophetic} $\SchedulersNPDH$ and \emph{history-dependent semi-prophetic} $\SchedulersSPHD$.
+In their definition, the expiration times are not available to the scheduler via prophecies, but are part of the domain.
+Their definition can be adapted to \glspl{sac}. % ASK if trivial
+
+\paragraph{Formalism}
+Non-prophetic schedulers do not have access to the expiration time.
+Hence, there must be a way to remove them from the state space.
+Let $\StateSetSAC^\mathrm{NP}$ be the state space of $\SAC$ without expiration times, formally $\StateSetSAC^\mathrm{NP} = \{(\CurLoc,\Valuation,\ClockDurations) \mid \exists \ExpTimeVec \in \RealPosNums^{\StocDimensions} : \DestructedState \in \TimedStateSetSAC \}$.
+Accordingly, let $\MakeNP: \TimedStateSetSAC \mapsto \StateSetSAC^\mathrm{NP}$ with $\MakeNP(\DestructedState) = (\CurLoc, \Valuation, \ClockDurations)$.
+For a run $\pi \in \TimedRuns$, there must be a way to extract the discrete history represented by the traversed jumps.
+Let $\MakeDH: \TimedRuns \mapsto \mathcal{P}(\Jump)$ give all jumps of a run in order with
+\begin{equation*}
+    \MakeDH(\pi) = 
+    \begin{cases}
+        \MakeDH(\pi') \concatTuple (e) & \textbf{if } \pi = \pi' \OperationSAC{e} \sigma \land e \in \Jump\\
+        \MakeDH(\pi') & \textbf{if } \pi = \pi' \OperationSAC{t} \sigma \land t \in \RealPosNums\\
+        () & \textbf{if } \abs{\pi} = 1.
+    \end{cases}
+    \label{eq:disc-history}
+\end{equation*}
+
+Let $\Paths^\mathrm{DH}$ be the set of discrete-history paths alongside the last state without expiration times, formally $\Paths^\mathrm{DH} =\{(\MakeDH(\pi),\MakeNP(\PathTail(\pi))) \mid \pi \in \InitPaths \}$.
+Just as in \cref{def:scheduler}, the domain of the schedulers is the combination of the ambient spaces of the choice sets described in \Cref{def:nondeterministic-choices-in-a-sac}.
+Hence, let $\mathcal{A} = (\Loc \times \RealNums^{\ContDimensions}) \cup \RealPosNums \cup (\Jump \times (\RealNums \cup \{\Identity\})^{\ContDimensions})$.
+
+\begin{definition}{Restricted Scheduler}{restricted-sac-schedulers}
+    For a \gls{sac} $\SAC$, a \emph{restricted scheduler} is a function $\Scheduler: (\Omega \cup \{\epsilon\}) \mapsto \mathcal{A}$, where $\Omega$ is
+    \begin{itemize}
+        \item $\StateSetSAC^\mathrm{NP}$    if $\Scheduler$ is memoryless non-prophetic with $\Scheduler \in \SchedulersNPML$, 
+        \item $\StateSetSAC$                if $\Scheduler$ is memoryless semi-prophetic $\Scheduler \in \SchedulersSPML$,
+        \item $\Paths^\mathrm{DH}$          if $\Scheduler$ is discrete-history non-prophetic with $\Scheduler \in \SchedulersNPDH$ and
+        \item $\InitPaths$                  if $\Scheduler$ is history-dependent semi-prophetic with $\Scheduler \in \SchedulersSPHD$.
+    \end{itemize}
+\end{definition}
+
+To every scheduler, independent of the actual class from \Cref{def:restricted-sac-schedulers}, there is a history-dependent prophetic scheduler $\PropheticScheduler$ as defined in \Cref{def:scheduler}.
+This is, because the domain and co-domain of the classes do not contain fields, which are not present in the ones of $\PropheticScheduler$.
+However, $\PropheticScheduler$ additionally has access to all expiration times via the prophecy $\Prophecy \in \AllProphecies$.
+Hence, each class can be used instead of $\SchedulersPHD$ in the formula for the maximal reachability probabilities in \Cref{def:pmrp}.
+The calculated probabilities are equal or lower as the classes are less mighty than $\SchedulersPHD$ \cite{scheduler-hierarchy}.
+
+\paragraph{Relation to Q-learning Agents}
+For every Q-learning agent, there is a scheduler behaving in the same way.
+Therefore, let $\Scheduler: (\Omega \cup \{\epsilon\}) \mapsto \mathcal{A}$ as defined above.
+Assume some discretization function $\mathit{disc}: \Omega \mapsto \mathsf{S}$, mapping each element of $\Omega$ for the respective scheduler class to a state of the Q-table $\QTable$ introduced in \Cref{def:q-table-signature}.
+Then, the scheduler represents the Q-learning agent with
+\begin{equation*}
+    \Scheduler(x) =
+    \begin{cases}
+        \argmax_{a \in \mathsf{S}} \QTable(\mathit{disc}(x), a) & \textbf{if } x \in \Omega\\
+        \argmax_{a \in \mathsf{S}_0} \InitQTable(x, a) & \text{otherwise.}
+    \end{cases}
+\end{equation*}
+As the Q-learning agent always chooses the maximum valued action in the Q-table for a given state, this choice translates to the scheduler.
+Hence, the categorization of schedulers translates to Q-learning agents.
+This way, Q-learning agents also uniquely induce runs as defined in \Cref{def:scheduler-induced-run}.
+
+\subsection{Defining the State Spaces}\label{ssec:discretizing-states-and-runs-of-sac}
+This section makes use of the granularity based discretization method presented in \Cref{ssec:discretization}.
+Hence, let $\Granularity \in \RealNums_{>0}$ be the uniform granularity with its overload $\Granularity(x) = \DiscUniform{x}$ for some $x \in \RealNums^d$ with $d \in \NatNums$.
+First, $\TimedStateSetSAC$ is discretized and shown to be finite.
+Then, it is justified why the granularity based method was chosen over the amount based one.
+Afterwards, the approach for states of $\SAC$ is extended to runs of $\SAC$ and illustrated in \Cref{ex:discretized-states-and-runs}.
+Finally, the state spaces for the progression and initialization tables for different classes of Q-learning agents are defined.
+
+\paragraph{States}
+For a state $\sigma = \DestructedState \in \TimedStateSetSAC$, let $\hat{\sigma} = (\CurLoc, \DiscUniform{\Valuation}, \DiscUniform{\ClockDurations}, \DiscUniform{\ExpTimeVec})$ be its discretization.
+Accordingly, let $\DiscStateSetSAC = \{ \hat{\sigma} \mid \sigma \in \TimedStateSetSAC \}$ be the discretized set of all states of \glspl{sac} reachable within time bound $\TimeBound$.
+For $\DiscStateSetSAC$ to be finite, it remains to be shown, that $\TimedStateSetSAC$ is closed.
+This proof is based on the one for \emph{Stochastic Hybrid Models (SHM)} in \cite{optimal-q-learning}.
+
+\begin{lemma}{}{closed-state-space-of-sac}
+    The set of reachable states $\TimedStateSetSAC$ of the \glspl{sac} $\SAC$ within time bound $\TimeBound$ is closed.
+\end{lemma}
+
+\begin{proof}
+    For each state $\DestructedState \in \TimedStateSetSAC$ it holds that;
+    For each variable $x \in \Var$, its value $\Valuation_\project{x}$ falls into some interval $[l_x,u_x]$.
+    For each random clock $r \in \Lab$, its duration of enabledness $\ClockDurations_\project{r}$ falls into some interval $[l_r,u_r]$.
+    Its expiration time $\ExpTimeVec_\project{r}$ may be any value in the support of its distribution $\Support(\Distr(r))$, which may be $\RealPosNums$ and hence, not closed.
+    However, if $\ExpTimeVec_\project{r} > \TimeBound$, then $r$ will not expire within $\TimeBound$ and hence, only the values $[0,\TimeBound]$ need to be considered.
+    The set of locations is finite by definition.
+    As every component of each possible state falls into some closed interval or finite set, $\TimedStateSetSAC$ is closed.
+\end{proof}
+
+
+\paragraph{Justification}
+Recall from \Cref{ssec:q-learning}, that there is also the amount based discretization method adapted from \cite{optimal-q-learning}.
+The granularity approach was chosen instead, because of the implications on the performance of the Q-learning agent, which is explained in the following.
+The interval of reachable values for each variable and random clock during time-bound evolution potentially widens with increasing time bound.
+This translates to the width of the sub-intervals, created using the amount based approach.
+As already shown, that width influences the performance of the Q-learning agent.
+Given a time bound $\TimeBound' \in \RealPosNums$ with $\TimeBound' > \TimeBound$, the agent's performance for $\TimeBound$ would differ from the one for $\TimeBound'$ on decisions taken before $\TimeBound$.
+With the expiration times becoming artificially bounded by the finiteness requirement, they too depend on the time bound and hence, the same argumentation applies here.
+In contrast, the width is constant with the granularity based approach and hence, the performance of the Q-learning agent too.
+
+\paragraph{Runs}
+Let $\pi = (\sigma_0,a_1,\sigma_1,a_2,\dots,\sigma_n) \in \TimedRuns$ with $n \in \NatNums$ be an initial run of $\SAC$ with duration at most $\TimeBound$.
+A run basically is an alternating sequence of states and actions, where an action refers to either a time step or a jump.
+The states can be discretized as shown above.
+With time bounded evolution, any time step will at most be $\TimeBound$.
+Hence, there is a finite amount of time steps after granularity based discretization, formally they fall into $\hat{T} = \{ \DiscUniform{t} \mid t \in [0,\TimeBound] \}$.
+The jumps are finite by definition and the applied resets can be inferred based on the resulting state.
+Hence, the discretized version of $\pi$ is $\hat{\pi} = (\hat{\sigma}_0,\hat{a}_1,\hat{\sigma}_1,\hat{a}_2,\dots,\hat{\sigma}_n) \in \DiscRuns$ with $\hat{\sigma}_0,\dots,\hat{\sigma}_n \in \DiscStateSetSAC$ and $\hat{a}_1,\dots,\hat{a}_n \in \hat{T} \cup \Jump$.
+The discretized set of all initial runs of $\SAC$ with duration at most $\TimeBound$ is finite.
+It is denoted by $\DiscRuns$ and finite.
+An example of the discretized states and runs of $\SAC$ is given the following \Cref{ex:discretized-states-and-runs}.
+
+\begin{example}{Discretized States and Runs}{discretized-states-and-runs} % TODO formulate example
+    \Cref{fig:discretized-states-and-run} shows the discretized state set $\TimedStateSetSAC$ of the \gls{sac} $\SAC$, reachable within time bound $\TimeBound = 12$ (a).
+    The states were discretized with granularity $\Granularity = 1$ and represented as \ulcolor{wwu-applegreen}{green} circles.
+    Note, that there are more states outside the presented area.
+    In (b), it also shows two runs in $\TimedRuns$ represented as lines in \ulcolor{wwu-cassis}{red} and \ulcolor{wwu-ocean}{blue}.
+    Both runs are discretized to the \ulcolor{wwu-applegreen}{green} run in $\DiscRuns$.
+\end{example}
+
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/running-example/discretized-states}
+        \caption{Discretized states}
+        \label{fig:discretized-states}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/running-example/discretized-run}
+        \caption{Discretized runs}
+        \label{fig:discretized-runs}
+    \end{subfigure}
+    \caption[Discretized states and runs of a \glsentryshort{sac}]{
+        (a) Illustration of all discretized states of the \acrshort{sac} $\SAC$ from \Cref{fig:sac-example} according to \Cref{ssec:discretizing-states-and-runs-of-sac} with granularity $\Granularity = 1$.
+        The states are integrated into the flowpipe representation from \Cref{fig:graphical-flowpipe}. 
+        (b) A run of $\SAC$ and the corresponding discrete representation based on the discretization in (a).
+        Source: Own representation based on \cite[Fig.~13]{rar-journal}.
+    }
+    \label{fig:discretized-states-and-run}
+\end{figure}
+
+\paragraph{Progression Table}
+The state space $\mathsf{S}$ of the progression Q-table $\QTable$ (\Cref{def:q-table-signature}) depends on the class of Q-learning agent as defined in \Cref{ssec:adapting-restricted-schedulers}.
+Hereby, recall the functions $\MakeNP$ for removing expiration times from states and $\MakeDH$ for extracting the discrete history from a run.
+For memoryless non-prophetic agents $\mathsf{S} = \{ \MakeNP(\sigma) \mid \sigma \in \DiscStateSetSAC \}$.
+These agents only know the current state and do not have access to the expiration times.
+In contrast, for memoryless semi-prophetic agents $\mathsf{S} = \DiscStateSetSAC$.
+For discrete-history non-prophetic agents $\mathsf{S} = \{ (\MakeDH(\pi), \MakeNP(\PathTail(\pi))) \mid \pi \in \DiscRuns \}$.
+Finally, for history-dependent semi-prophetic agents $\mathsf{S} = \DiscRuns$.
+To simplify notation, let $\mathsf{S} = \DiscRuns$ and the classes only have access to their respective fields.
+
+\paragraph{Initialization Table}
+Before initialization, the current run is the empty run $\epsilon \in \TimedRuns$.
+However, a prophetic Q-learning agent may base its decisions on the expiration times.
+Hence, they are drawn before the initialization choice and therefore, let $\hat{E} = \{ \Granularity(\ExpTimeVec) \mid \ExpTimeVec \in [0,\TimeBound]^{\StocDimensions} \}$ be the discretized space of relevant expiration times.
+Again, the expiration times are truncated to $[0,\TimeBound]$, as the ones greater than $\TimeBound$ cannot be reached and hence, do not influence the simulation.
+The set $\hat{E}$ can be used as the state space $\mathsf{S}_0$ of the initialization Q-table $\InitQTable$.
+If the agent is prophetic, then $\mathsf{S}_0 = \hat{E}$ and otherwise $\mathsf{S}_0 = \{\epsilon\}$.
+For simplicity assume that $\mathsf{S}_0 = \hat{E}$, but a non-prophetic agent simply does not have access to these values.
+
+\subsection{Defining the Action Spaces}\label{ssec:discretizing-choices-in-sac}
+This subsection is about the discretization of the nondeterministic choices of $\SAC$ in the context of time-bound evolution.
+The resulting sets are shown to be finite and hence, used as the action spaces for the Q-tables.
+First, problems with the already introduced discretization methods are outlined and solved by extending upon the granularity based one.
+Then, the initialization choices are discretized.
+Finally, the time and jump choices are merged into the set of \emph{progression choices}, which then, is discretized.
+
+\paragraph{Extended Granularity Based Discretization}
+Recall the \emph{granularity based} and \emph{amount based} discretization methods introduced in \Cref{ssec:discretization}.
+Both methods can be used to discretize intervals.
+However, in the context of \emph{choice selection}, the methods have shortcomings.
+The issues are explained based on the following \Cref{ex:choice-discretization-problem}.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{tikz/choice-disc-problem/problem}
+    \caption[Choice discretization problem]{
+        Illustration of discretization of two closed intervals $I_1,I_2 \in \ClosedIntervals$:
+        \ulcolor{wwu-cassis}{granularity} based with $\Granularity = 1$ and \ulcolor{wwu-ocean}{amount} based with $n = 5$.
+        Source: own representation.
+    }
+    \label{fig:choice-discretization-problem}
+\end{figure}
+
+\begin{example}{Choice Discretization Problem}{choice-discretization-problem}
+    \Cref{fig:choice-discretization-problem} shows the intervals $I_1 = [3.4,5.6], I_2 = [6.3,6.8] \in \ClosedIntervals$.
+    With $\Granularity = 1$, \ulcolor{wwu-cassis}{granularity} based discretization creates $\hat{I}_1^{\Granularity} = \{3,4,5\}$ and $\hat{I}_2^{\Granularity} = \{6\}$.
+    With $n = 5$, \ulcolor{wwu-ocean}{amount} based discretization creates $\hat{I}_1^n = \{3.4,3.84,4.28,4.72,5.16\}$ and $\hat{I}_2^n = \{6.3,6.4,6.5,6.6,6.7\}$.
+\end{example}
+
+\noindent In the context of choice selection, \Cref{ex:choice-discretization-problem} demonstrates three issues:
+\begin{enumerate}
+    \item With both methods, the upper bounds of the intervals cannot be chosen explicitly.
+        However, the evaluation of runs along extreme cases is important in the evaluation of hybrid systems.
+    \item With the granularity based method, $3$ is a choice in the discrete context.
+        However, it is not a valid choice in the continuous context.
+    \item With the amount based method, both intervals have the same amount of discrete choices.
+        However, the intervals arise from continuous nondeterminism, which is used to model uncertainties.
+        Accordingly, a wide interval corresponds to a high amount of uncertainty and a narrow one to a low amount.
+        Hence, they should not be evaluated with the same amount of importance.
+\end{enumerate}
+
+\noindent Hence, the granularity based method is extended, in order to solve all of these problems.
+Let $\Granularity \in \RealNums_{>0}$ be some granularity.
+In this work $\Granularity$ is further overloaded to $\Granularity: \ClosedIntervals \mapsto \mathcal{P}(\RealNums)$ with $\Granularity(I) = \{ \inf(I), \sup(I) \} \cup \{ x \in I \mid x = \DiscUniform{x} \}$ and $\abs{\Granularity(I)} \in \NatNums_{>0}$.
+The resulting set always contains the bounds of the interval and all granularity based discretized values within the original interval.
+\Cref{fig:adapted-granularity-based-discretization} shows the method applied on the intervals used in \Cref{ex:choice-discretization-problem}. % TODO make example
+In the following this discretization method is referred to as \emph{interval discretization} with $\Granularity$.
+
+\paragraph{Initialization Choices}
+Recall from \Cref{def:nondeterministic-choices-in-a-sac}, that the set of initialization choices of $\SAC$ is defined as $\InitChoices = \{(\CurLoc,\Valuation) \in \Loc \times \RealNums^{\ContDimensions} \mid \Valuation \in \Init(\Valuation) \}$.
+\begin{lemma}{}{init-choices-closed}
+    The set of initial choices $\InitChoices$ of \gls{sac} $\SAC$ is closed.
+\end{lemma}
+
+\begin{proof}
+    Any possible location $\CurLoc$ is from the set of all locations $\Loc$, which is finite by definition.
+    Any possible valuation $\Valuation$ lies within the respective box, formally $\Valuation \in \Init(\CurLoc)$.
+    Boxes are closed by definition.
+\end{proof}
+
+Hence, in order to become finite and usable for Q-learning, these boxes have to be discretized.
+For this the previously introduced interval discretization is used.
+Given a granularity $\Granularity \in \RealNums_{>0}$, the discretized set of initialization choices is
+\begin{equation*}
+    \DiscInitChoices = \{(\CurLoc,\Valuation) \in \InitChoices \mid \forall x \in \Var : \Valuation_\project{x} \in \Granularity(\Init(\Valuation)_\project{x})\}.
+\end{equation*}
+This set is finite and can be used as the action space $\mathsf{A}_0 = \DiscInitChoices$ of the initialization table $\InitQTable$.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{tikz/choice-disc-problem/solution}
+    \caption[Extended granularity based discretization]{
+        Illustration of discretization of two closed intervals $I_1,I_2 \in \ClosedIntervals$, discretized with the extended granularity based method.
+        Source: own representation.
+    }
+    \label{fig:adapted-granularity-based-discretization}
+\end{figure}
+
+\paragraph{Jump Choices} % TODO rephrase or even combine with initial choices
+Recall from \Cref{def:nondeterministic-choices-in-a-sac}, that for a state $\sigma \in \StateSetSAC$, the set of jump choices is defined as $\JumpChoices(\sigma) = \{(e,\AppliedReset) \in \Jump \times \RealNums_{\Identity}^{\ContDimensions} \mid \exists \sigma' \in \StateSetSAC : \sigma \OperationSAC{e,res} \sigma' \}$ for a state $\sigma \in \TimedStateSetSAC$.
+\begin{lemma}{}{jump-choices-closed}
+    The set of jump choices $\JumpChoices(\sigma)$ of \gls{sac} $\SAC$ for a state $\sigma \in \TimedTimeChoices$ is closed.
+\end{lemma}
+\begin{proof}
+    Any possible jump $e$ is from the set of all jumps $e \in \Jump$, which is finite by definition.
+    Any possible reset $\AppliedReset$ lies within the jump's reset space, formally $\AppliedReset \in \JumpReset(e)$.
+    That reset space is a box extended by $\Identity$, which is closed by definition.
+\end{proof}
+Hence, in order to become finite and usable for Q-learning, these boxes have to be discretized.
+The possible discretized resets are independent of the state $\sigma$.
+Therefore, let $\DiscResetChoices(e)$ be the these resets for a jump $e \in \Jump$, discretized using the previously introduced interval method with granularity $\Granularity \in \RealNums_{>0}$, formally
+\begin{multline*}
+    \DiscResetChoices(e) = \{ \AppliedReset \in \RealNums^{\ContDimensions} \mid \forall x \in \Var : \\
+    (\AppliedReset_\project{x} = \Identity \land \JumpReset(e)_\project{x} = \Identity) \lor (\AppliedReset_\project{x} \in \Granularity(\JumpReset(e)_\project{x}))\}.
+\end{multline*}
+The discretization method produced a finite number of values for each of the closed intervals of the reset.
+The identity $\Identity$ is a unique value.
+Hence, for each jump, the respective set of discretized resets is finite.
+With this the discretized jump choices can be defined as
+\begin{multline*}
+    \DiscJumpChoices(\sigma) = \{(e,\AppliedReset) \in \JumpChoices(\sigma) \mid \AppliedReset \in \DiscResetChoices(e) \}.
+\end{multline*}
+This set is finite, because $\JumpChoices(\sigma)$ is closed and $\DiscResetChoices(e)$ is finite.
+
+\paragraph{Time Choices}
+Recall the set of time choices presented in \Cref{def:nondeterministic-choices-in-a-sac}.
+In the context of time-bound evolution it becomes
+\begin{equation*}
+    \DiscTimeChoices(\pi) = \{t \in \RealPosNums \mid \exists \sigma' \in \TimedStateSetSAC : (\pi,t,\sigma') \in \TimedRuns\}
+\end{equation*}
+for a run $\pi \in \TimedRuns$.
+Note, that because the restriction $\ClockDurations \leq \ExpTimeVec$ is lifted from \Cref{rule:sac-flow}, the time choices may contain time steps greater than the next expiration time.
+This way, the possible time steps are not influenced by the expiration times and hence, a non-prophetic agent cannot leverage this information.
+Due to the maximality requirement of runs, defined in \Cref{def:run-of-a-sac}, the set of time choices only contains the maximal possible time step and time steps, after which at least one jump is enabled.
+Then, after performing a flow with a time step of the latter kind, a jump has to be taken immediately.
+Aside from being inefficient, choosing time step and jump sequentially comes with an issue, which is explained using \Cref{ex:overlapping-enabled-jumps}.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{tikz/overlapping-jump-problem/problem}
+    \caption[Overlapping enabled jumps]{
+        Time steps, after which the jumps $e_1,e_2 \in \Jump$ become enabled combined into the time choices $\TimedTimeChoices(\pi)$.
+        Interval discretization with $\Granularity = 1$ yields the \ulcolor{wwu-applegreen}{green} time steps, but not the \ulcolor{wwu-cassis}{red} ones.
+        Source: own representation. 
+    }
+    \label{fig:overlapping-jump-problem}
+\end{figure}
+
+\begin{example}{Overlapping Enabled Jumps}{overlapping-enabled-jumps}
+    \Cref{fig:overlapping-jump-problem} shows the time choices $\TimedTimeChoices(\sigma) = [0.6,2.8]$ for a run $\pi \in \TimedRuns$.
+    It is the union of time steps, after which either of the jumps $e_1,e_2 \in \Jump$ are enabled.
+    Interval discretization with granularity $\Granularity = 1$ results in the \ulcolor{wwu-applegreen}{green} time steps.
+    The \ulcolor{wwu-cassis}{red} time steps are not contained in that set.
+\end{example}
+
+As pointed out in the introduction of the interval discretization method, it is important to represent the extreme cases.
+However, the time steps, where $e_1$ is no longer enabled and, where $e_2$ becomes first enabled are not represented.
+Hence, it is better to discretize the time steps for each jump individually.
+Therefore, a new set of choices is formed, the \emph{progression choices}, in which time and jump choices are combined.
+
+\paragraph{Progression Choices}
+For each jump $e \in \Jump$, the guard $\JumpGuard(e) \in \ClosedIntervals^{\ContDimensions}$ is a box, which is closed and convex.
+For a state $\sigma = (\CurLoc,\Valuation) \in \TimedTimeChoices$, the \emph{valuation evolution} is an affine map $\Valuation(t) = \Valuation + \Flow(\CurLoc) \cdot t$.
+Hence, the preimage of $\JumpGuard(e)$ under $\Valuation(t)$ is a closed interval $I_e = \{ t \in \RealPosNums \mid \Valuation(t) \in \JumpGuard(e) \}$.
+For a run $\pi \in \TimedRuns$ with $\sigma = \PathTail(\pi)$, let $I^{\TimeBound}_e = I_e \cap \TimedTimeChoices(\pi)$ be the time steps, after which $e$ is enabled within the time bound $\TimeBound$.
+Then, the set of \emph{progression choices} is
+\begin{multline*}
+    \DiscProgChoices(\pi) = \{ (t,e,\AppliedReset) \mid t \in \Granularity(I_e^{\TimeBound}) \land \AppliedReset \in \DiscResetChoices(e) \}.
+\end{multline*}
+The discretized set of jump choices has been shown to be finite.
+The interval discretization has been shown to produce finite sets.
+Hence, the set of progression choices is finite and can be used for Q-learning.
+Independent of the scheduler class, let 
+\[
+    \mathsf{S} = \{\bot\} \cup \bigcup_{\pi \in \TimedRuns} \DiscProgChoices(\pi)
+\]
+be the state space of the Q-table $\QTable$ defined in \Cref{def:q-table-signature}.
+The special progression choice $\bot$ indicates taking the maximal time step.
+Even though there are infinite runs, the $\mathsf{S}$ is finite, because every time step falls into $\Granularity([0,\TimeBound])$.
+
+\section{Functionality of the Simulator}\label{sec:functionality-of-the-simulator}
+This section explains the construction of the simulator for \glspl{sac}, which is the main goal of this work.
+In order to resolve the inherent nondeterminism of \glspl{sac}, the simulator makes use of the Q-learning agents defined in \Cref{sec:discretizations-for-q-learning}.
+This requires the \emph{progression choices} to be computed, which are defined in \Cref{ssec:discretizing-choices-in-sac}.
+With the nondeterminism resolved, the \gls{sac} becomes a \gls{des} with three types of events.
+The \gls{des} is evaluated with \emph{discrete event simulation}, to approximate \emph{maximal reachability probabilities}.
+This assumes an already trained Q-learning agent.
+The secondary goal of this work is to evaluate, to what extent \emph{analytical tools} can benefit the simulation, which is also part of this section.
+
+The computation of the progression choices, requires the computation of \emph{preimages} of polyhedra under affine maps.
+These computations are done using the algorithms introduced and explained in \Cref{ssec:combination-of-preimages}.
+In \Cref{ssec:events}, \emph{events} are introduced and how such an event progresses the simulation.
+With this functionality, \emph{maximal reachability probabilities} are approximated as described \Cref{ssec:approximating-optimal-reachability-probabilities}.
+The approach assumes an already trained \emph{Q-learning agent} in order to resolve non-determinism.
+\Cref{ssec:training-the-q-learning-agent} gives insight on how these Q-learning agents are trained.
+
+For this entire section assume a \gls{sac} $\SAC = (\SA,\Lab,\Distr,\Event)$ with $\abs{\Lab} = \StocDimensions$ and $\SA = (\Loc,\Var,\Inv,\Init,\Flow,\Jump)$ with $\abs{\Var} = \ContDimensions$ as described in \Cref{ssec:sac}.
+Also, let $\pi \in \InitPaths$ be the \emph{current run} of the simulation with state $\PathTail(\pi) = \sigma = \DestructedState \in \StateSetSAC$ and current time $t_\mathit{cur} = \PathDur(\pi)$.
+Additionally, everything is defined within the context of \emph{time bound simulation} up to some time bound $\TimeBound \in \RealNums$.
+
+
+\subsection{Computation of Preimages}\label{ssec:combination-of-preimages}
+For the simulation, it is central to compute the \emph{progression choices}, introduced in \Cref{ssec:discretizing-choices-in-sac}.
+Therefore, it is necessary to find the time steps, after which jumps are enabled.
+Additionally, the maximal time step needs to be computed.
+Furthermore, it is important to know if and when the goal states are reached.
+All this information can be acquired via the computation of \emph{preimages}.
+
+Recall from \Cref{sec:fundamentals}, that the preimage $\Preimage \subseteq \RealNums$ of a polyhedron $P \subseteq \RealNums^d$ under an affine map $f: \RealNums \mapsto \RealNums^d$ is defined as $\Preimage = \{t \in \RealNums \mid f(t) \in P \}$.
+For \glspl{sac}, polyhedra occur in the form of \emph{invariants and guards} (rectangles are polyhedra) and \emph{goal states} (do not have to be rectangles).
+The \emph{valuation evolution} over time $\Valuation(t) = \Valuation + \Flow(\CurLoc) \cdot t$ is the affine map of interest.
+Hence, preimages of a polyhedron under the valuation evolution, contain all time steps, after which the valuation lies within the polyhedron. 
+In time bound simulation, only the time steps $t \in [0,\TimeBound]$ are of interest.
+This subsection introduces algorithms to compute the preimages of rectangles and polyhedra under the valuation evolution.
+
+\paragraph{Rectangles}
+The preimage of a rectangle $R \in \Intervals^{\ContDimensions}$ can be computed as the intersection of the preimages of each dimension under the valuation evolution of the respective variable, formally $\Preimage = \bigcup_{x \in \Var} \{ t \in \RealNums \mid \Valuation(t)_\project{x} \in R_\project{x} \}$.
+Hence, these preimages can be computed for each variable independently.
+The corresponding algorithm is given in \Cref{alg:preimage-rectangle}.
+In \Cref{alg:preimage-rectangle:t-init}, $\Preimage$ is initialized with $[0,\TimeBound]$.
+While mathematically incorrect, this restriction is reasonable, as only these time steps are of interest.
+Then the variable-wise computation of the respective preimages begins in \Cref{alg:preimage-rectangle:var-loop}.
+The line $\Valuation(t)_\project{x}$ reaches the value $p \in \RealNums$ at $t = \tfrac{\sup(R_\project{x}) - \Valuation_\project{x}}{\Flow(\CurLoc)_\project{x}}$.
+If the flow of $x$ is positive, then the biggest time step is the one reaching the upper bound iff it exists as seen in \Cref{alg:preimage-rectangle:pos-upper}.
+The smallest time step is the one reaching the lower bound iff it exists (\Cref{alg:preimage-rectangle:pos-lower}).
+This logic is inverted in the case of the flow of $x$ being negative, as seen in \Crefrange{alg:preimage-rectangle:neg-start}{alg:preimage-rectangle:neg-end}.
+If the flow is zero, then the valuation of $x$ will not change for any time step.
+Hence, if it not already lies within the respective interval, then there is no time step achieving this and $\Preimage$ is empty as done in \Cref{alg:preimage-rectangle:flow-0}. 
+
+The preimage $\Preimage$ can be described by an interval, because preimages of convex objects under linear maps are intervals. 
+Intersections of intervals can be done in constant time.
+Hence, this algorithm runs in $\BigO(\ContDimensions)$.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{computePreimageOfRectangle}}\label{alg:preimage-rectangle}
+    \begin{algorithmic}[1]
+        \Input Rectangle $R \in \Intervals^{\ContDimensions}$
+        \Output Non-negative Preimage $\Preimage \subseteq \RealPosNums$
+        \State $\Preimage \gets [0,\TimeBound]$ \label{alg:preimage-rectangle:t-init} \Comment{only these time steps are of interest}
+        \ForAll{$x \in \Var$} \label{alg:preimage-rectangle:var-loop}
+            \If{$\Flow(\CurLoc)_\project{x} > 0$}
+                \If{$\sup(R_\project{x}) \neq \infty$} \Comment{$\Preimage$ upper bounded by $R_\project{x}$ upper bound}
+                    \State $\Preimage \gets \Preimage \cap \left\{ t \in \RealNums \mid t \leq \tfrac{\sup(R_\project{x}) - \Valuation_\project{x}}{\Flow(\CurLoc)_\project{x}}\right\}$ \label{alg:preimage-rectangle:pos-upper}
+                \EndIf
+                \If{$\inf(R_\project{x}) \neq \infty$} \Comment{$\Preimage$ lower bounded by $R_\project{x}$ lower bound}
+                    \State $\Preimage \gets \Preimage \cap \left\{ t \in \RealNums \mid t \geq \tfrac{\inf(R_\project{x}) - \Valuation_\project{x}}{\Flow(\CurLoc)_\project{x}}\right\}$ \label{alg:preimage-rectangle:pos-lower}
+                \EndIf
+            \ElsIf{$\Flow(\CurLoc)_\project{x} < 0$} \label{alg:preimage-rectangle:neg-start}
+                \If{$\sup(R_\project{x}) \neq \infty$} \Comment{$\Preimage$ lower bounded by $R_\project{x}$ upper bound}
+                    \State $\Preimage \gets \Preimage \cap \left\{ t \in \RealNums \mid t \geq \tfrac{\sup(R_\project{x}) - \Valuation_\project{x}}{\Flow(\CurLoc)_\project{x}}\right\}$ \label{alg:preimage-rectangle:neg-lower}
+                \EndIf
+                \If{$\inf(R_\project{x}) \neq \infty$} \Comment{$\Preimage$ upper bounded by $R_\project{x}$ lower bound}
+                    \State $\Preimage \gets \Preimage \cap \left\{ t \in \RealNums \mid t \leq \tfrac{\inf(R_\project{x}) - \Valuation_\project{x}}{\Flow(\CurLoc)_\project{x}}\right\}$ \label{alg:preimage-rectangle:neg-upper}
+                \EndIf \label{alg:preimage-rectangle:neg-end}
+            \ElsIf{$\Valuation_\project{x} \notin R_\project{x}$} \Comment{$\Flow(\CurLoc)_\project{x} = 0$} \label{alg:preimage-rectangle:flow-0}
+                \State $\Preimage \gets \emptyset$
+            \EndIf
+        \EndFor
+        \State \Return $\Preimage$
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Polyhedra}
+The preimage $\Preimage$ of a convex polyhedron $P \subseteq \RealNums^{\ContDimensions}$ under the valuation evolution can be computed using the $\mathcal{H}$-representation of $P$.
+Let that representation be $(A,c)$ with $A \in \RealNums^{\ContDimensions \times n}$ and $c \in \RealNums^n$, where $n \in \NatNums$ is the number of rows.
+These components form a system of $n$ linear equalities $A \cdot x \leq c$, which is referred to as a \emph{constraint set}.
+Then, $\Preimage$ is the set of all solutions to that constraint set with $x = \Valuation(t)$, formally $\Preimage = \{ t \in \RealNums \mid A \cdot \Valuation(t) \leq c \}$.
+This is equivalent to the intersection of the solutions to each inequality individually, formally $\Preimage = \bigcap_{i=1}^n \{ t \in \RealNums \mid A(i,:)^\top \cdot \Valuation(t) \leq c(i)\}$.
+For each of these inequalities it holds that
+\begin{align}
+            & A(i,:)^\top \cdot \Valuation(t) \leq c(i) \nonumber \\
+    \iff    & \sum_{x \in \Var} A(i,x) \cdot (\Valuation_\project{x} + \Flow(\CurLoc)_\project{x} \cdot t) \leq c(i) \nonumber \\
+    \iff    & \sum_{x \in \Var} A(i,x) \cdot \Valuation_\project{x} + \sum_{x \in \Var} A(i,x) \cdot \Flow(\CurLoc)_\project{x} \cdot t \leq c(i). \label{eq:polyhedron-intersect}
+\end{align}
+For the sake of simple notation, let
+\begin{align*}
+    S^i_\mathit{val}  &= \sum_{x \in \Var} A(i,x) \cdot \Valuation_\project{x} \textbf{ and}\\
+    S^i_\mathit{flow} &= \sum_{x \in \Var} A(i,x) \cdot \Flow(\CurLoc)_\project{x}.
+\end{align*}
+Then, the solution for \Cref{eq:polyhedron-intersect} is
+\begin{align*}
+    t \begin{cases}
+        \leq \frac{c(i) - S^i_\mathit{val}}{S^i_\mathit{flow}} & \textbf{if } S^i_\mathit{flow} > 0\\
+        \geq \frac{c(i) - S^i_\mathit{val}}{S^i_\mathit{flow}} & \textbf{if } S^i_\mathit{flow} < 0\\
+        \text{is unconstrained} & \textbf{if } S^i_\mathit{flow} = 0 \land 0 \leq c(i) - S^i_\mathit{val}\\
+        \text{has no solution} & \text{otherwise.}
+    \end{cases}
+\end{align*}
+The solution to each row can be computed independently.
+The algorithm to this is given in \Cref{alg:preimage-polyhedron}.
+Just like for rectangles, the preimage $\Preimage$ is initialized with $[0,\TimeBound]$ for the same reason in \Cref{alg:preimage-polyhedron:init}.
+The inequality of each row is solved individually starting in \Cref{alg:preimage-polyhedron:loop}.
+For each one, $S^i_\mathit{val}$ and $S^i_\mathit{flow}$ are accumulated in the variables $\mathit{val}$ and $\mathit{flow}$, respectively.
+Then, the logic follows the one given above.
+
+As explained for the rectangle variant, the preimage $\Preimage$ can be expressed by an interval, whose intersection can be done in constant time.
+The algorithm iterates over each row and for each row over all variables.
+Hence, the computational complexity is $\BigO(n \cdot \ContDimensions)$.
+This is worse than the one of the rectangle variant.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{computePreimageOfPolyhedron}}\label{alg:preimage-polyhedron}
+    \begin{algorithmic}[1]
+        \Input Polyhedron in $\mathcal{H}$-representation $(A,c)$ with $n \in \NatNums$ rows
+        \Output Non-negative Preimage $\Preimage \subseteq \RealPosNums$
+        \State $\Preimage \gets [0,\TimeBound]$ \label{alg:preimage-polyhedron:init}
+        \ForAll{$i \in \{1,\dots,n\}$} \label{alg:preimage-polyhedron:loop}
+            \State $\mathit{val} \gets 0$, $\mathit{flow} \gets 0$
+            \ForAll{$x \in \Var$}
+                \State $\mathit{val} \gets \mathit{val} + A(i,x) \cdot \Valuation_\project{x}$
+                \State $\mathit{flow} \gets \mathit{flow} + A(i,x) \cdot \Flow(\CurLoc)_\project{x}$
+            \EndFor
+            \If{$\mathit{flow} > 0$} 
+                \State $\Preimage \gets \Preimage \cap \left\{t \in \RealNums \mid t \leq \tfrac{\mathit{val}}{\mathit{flow}}\right\}$
+            \ElsIf{$\mathit{flow} < 0$}
+                \State $\Preimage \gets \Preimage \cap \left\{t \in \RealNums \mid t \geq \tfrac{\mathit{val}}{\mathit{flow}}\right\}$
+            \ElsIf{$\mathit{val} < 0$} \Comment{$\mathit{flow}$ is 0}
+                \State $\Preimage \gets \emptyset$ \Comment{no solution}
+            \EndIf
+        \EndFor
+        \State \Return $\Preimage$
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Usage}
+Rectangles are also polyhedra and hence, their preimages under the valuation evolution can be computed with both algorithms.
+However, in terms of computational complexity, \Cref{alg:preimage-rectangle} for rectangles scales better than \Cref{alg:preimage-polyhedron} for polyhedra.
+Hence, whenever possible, the former is preferred over the latter.
+This is always the case for invariants of locations and guards of jumps, because they are rectangles by definition.
+The valuation set of the goal states is a polyhedron, but not necessarily a rectangle.
+However, in case it is, the algorithm for rectangles is used, to increase the performance.
+
+\subsection{Finding Events}\label{ssec:events}
+The employed simulation method is \emph{discrete event simulation}.
+Hence, these discrete events need to be found.
+In any state there are up to three events;
+\begin{itemize}
+    \item the next stochastic jump,
+    \item the next goal intersection and
+    \item the chosen progression choice.
+\end{itemize}
+In this subsection, it is explained, how these events are computed.
+
+\paragraph{Maximal Time Step}
+Every event has to occur before the time bound $\TimeBound$ is reached or the locations' invariant is violated.
+Hence, that maximal time step $t_\mathit{max} \in \RealPosNums$ has to be computed, formally
+\begin{equation}
+    t_\mathit{max} = \min(\TimeBound - t_\mathit{cur},\;\sup(\FontFunction{computePreimageOfRectangle}(\Inv(\CurLoc)))).
+    \label{eq:maximal-time-step}
+\end{equation}
+Hereby, \FontFunction{computePreimageOfRectangle} is \Cref{alg:preimage-rectangle}.
+
+\paragraph{Next Stochastic Jump}
+Searching for the next stochastic jump is rather straightforward.
+The corresponding algorithm is given in \Cref{alg:find-next-stochastic-jump}.
+First, every outgoing stochastic jump with an associated time step is found.
+If none of these exists ``no jump'' is returned, indicated by $\bot$.
+Otherwise, the tuple with the smallest time step is returned.
+
+Note, that it is technically possible, that multiple stochastic jumps occur after the same time step.
+However, as the chances of this happening are infinitely small with continuous probability distributions, these scenarios are ignored and only the one respected, which happened to be first in $\mathit{events}$.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{findNextStochasticJump}}\label{alg:find-next-stochastic-jump}
+    \begin{algorithmic}[1]
+        \Output Next stochastic jump with time step $(t,e) \in \RealPosNums \times \Jump$ or $\bot$ if inexistent 
+        \State $\mathit{events} \gets \emptyset$
+        \ForAll{$e \in \Jump$} 
+            \State $r \gets \Event(e)$
+            \If{$r \neq \bot \land \JumpSource(e) = \CurLoc$} \Comment{is stochastic jump in current location}
+                \State $t \gets \ExpTimeVec_\project{r} - \ClockDurations_\project{r}$ \Comment{time until expiration}
+                \If{$t \leq t_\mathit{max}$}
+                    \State $\mathit{events} \gets \mathit{events} \cup \{(t,e)\}$ \Comment{add to event list}
+                \EndIf
+            \EndIf
+        \EndFor
+        \If{$\mathit{events} = \emptyset$}
+            \State \Return $\bot$ \Comment{no stochastic event exists}
+        \EndIf
+        \State \Return $\argmin_{(t,e) \in \mathit{events}}(t)$ \Comment{next stochastic jump with time step}
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Next Goal Intersection}
+Recall from \Cref{ssec:schedulers}, that the goal states are defined as $\GoalStateSetSAC = \{\DestructedState \in \StateSetSAC \mid \CurLoc \in L^\GoalSetModifier \land \Valuation \in \ValuationSet^\GoalSetModifier\}$, where $L^\GoalSetModifier \subseteq \Loc$ is a set of goal locations and $\ValuationSet^\GoalSetModifier \subseteq \RealNums^{\ContDimensions}$ is a polyhedron of goal valuations.
+Obviously, a goal state is only reachable, if the current location is element of these goal locations, formally $\CurLoc \in L^{\GoalSetModifier}$.
+If so, the preimage $\Preimage^{\GoalSetModifier}$ of the polyhedron $\ValuationSet^\GoalSetModifier$ under the valuation evolution $\Valuation(t) = \Valuation + \Flow(\CurLoc) \cdot t$ is computed with \Cref{alg:preimage-polyhedron}, formally
+\begin{equation*}
+    \Preimage^{\GoalSetModifier} = \FontFunction{computePreimageOfPolyhedron}(\ValuationSet^\GoalSetModifier) \cap [0,t_\mathit{max}].
+\end{equation*}
+The next goal intersection occurs as soon as the goal valuation is reached, i.e. the minimal time step within the preimage.
+Obviously, this time step cannot exceed the maximal time step $t_\mathit{max}$.
+If the preimage is empty, then there is no intersection, denoted by $\bot$, formally
+\begin{equation}
+    t_{\GoalSetModifier} = \begin{cases}
+        \inf(\Preimage^{\GoalSetModifier}) & \textbf{if } \CurLoc \in L^{\GoalSetModifier} \land \Preimage^{\GoalSetModifier} \neq \emptyset\\
+        \bot & \text{otherwise}.
+    \end{cases}
+    \label{eq:next-goal-intersection}
+\end{equation}
+This method does not compute the explicit goal state, because it is easily computed by extending the current run with the time step $t_{\GoalSetModifier}$.
+
+\paragraph{Chosen Progression Choice}
+From \Cref{ssec:discretizing-choices-in-sac}, recall the progression choices $\DiscProgChoices(\pi)$ and the discretized reset choices $\DiscResetChoices(e)$ for a jump $e \in Jump$. 
+In order for a progression choice to be chosen, the progression choices have to be computed in the first place.
+This can be done using \Cref{alg:find-progression-choices}.
+The progression choices are initialized with $\{\bot\}$ in \Cref{alg:find-progression-choices:init}, as the ``maximal time step'' choice is always an option.
+In \Cref{alg:find-progression-choices:preimage}, the preimage of the jump guard is computed and bound by $t_\mathit{max}$.
+If not empty, then the preimage is discretized with the interval method and every combination of discrete time step and discrete reset added to the progression choices in \Cref{alg:find-progression-choices:add}.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{findProgressionChoices}}\label{alg:find-progression-choices}
+    \begin{algorithmic}[1]
+        \Require Maximal time step $t_\mathit{max}$
+        \Output Progression choices $\DiscProgChoices(\pi)$
+        \State $\mathit{choices} \gets \{\bot\}$ \Comment{initialized with ``maximal time step'' action $\bot$} \label{alg:find-progression-choices:init}
+        \ForAll{$e \in \Jump \mid \JumpSource(e) = \CurLoc$}
+            \State $\Preimage = \FontCode{computePreimageOfRectangle}(\JumpGuard(e)) \cap [0,t_\mathit{max}]$ \label{alg:find-progression-choices:preimage}
+            \If{$\Preimage \neq \emptyset$}
+                \State $\mathit{choices} \gets \mathit{choices} \cup \{ (t,e,\AppliedReset) \mid t \in \Granularity(\Preimage) \land \AppliedReset \in \DiscResetChoices(e) \}$ \label{alg:find-progression-choices:add}
+            \EndIf
+        \EndFor
+        \State \Return $\mathit{choices}$
+    \end{algorithmic}
+\end{algorithm}
+
+The actual progression choice can then be selected by the Q-learning agent as it will be described in \Cref{ssec:approximating-optimal-reachability-probabilities}.
+
+\subsection{Approximating Optimal Reachability Probabilities}\label{ssec:approximating-optimal-reachability-probabilities}
+In this subsection, the simulator for \glspl{sac} is used, to approximate the optimal reachability probabilities.
+The non-determinism is resolved using a Q-learning agent representing some scheduler class.
+Each simulation run of the simulator results in a success or failure depending on whether a goal state has been reached or not.
+Hereby, The number of runs and successes are stored.
+Let $\InitQTable$ and $\QTable$ be the Q-tables described in \Cref{sec:discretizations-for-q-learning} of an already trained agent.
+Also, assume some granularity $\Granularity \in \RealNums_{>0}$ with all its overloads defined in \Cref{ssec:discretization} and \Cref{sec:discretizations-for-q-learning}.
+Recall, that for some the discretized version of some $x$ is $\hat{x} = \Granularity(x)$.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{simulateRun}}\label{alg:simulate-run}
+    \begin{algorithmic}[1]
+        \Require 
+        \State $\ExpTimeVec \gets \mathtt{drawExpirationTimes}()$ \label{alg:simulate-run:exp}
+        \State $(\CurLoc,\Valuation) \gets \argmax_{(\CurLoc,\Valuation) \in \hat{\InitChoices}}(\InitQTable[\hat{\ExpTimeVec}][(\CurLoc,\Valuation)])$
+        \State $\pi \gets (\CurLoc, \Valuation, \mathbf{0}^{\StocDimensions}, \ExpTimeVec)$ \label{alg:simulate-run:init-run}
+        \While{$\mathit{true}$} \label{alg:simulate-run:loop}
+            \State $(t_\mathit{max}, t_\mathit{\GoalSetModifier}, (t_\mathit{exp}, e_\mathit{exp}), \mathit{choices}) \gets \FontCode{explore}(\pi)$ \label{alg:simulate-run:explore} \Comment{\Cref{alg:explore}}
+            \State $(t_\mathit{prog}, e_\mathit{prog}, \AppliedReset) \gets \argmax_{c \in \mathit{choices}}(\QTable[\hat{\pi}][c])$ \Comment{$\hat{\pi}$ is the discretized run $\pi$}
+            \State $t_\mathit{min} \gets \min(t_\mathit{max}, t_\mathit{\GoalSetModifier}, t_\mathit{exp}, t_\mathit{prog})$ \label{alg:simulation-run:next-event}  \Comment{$t_\mathit{max} < \bot$}
+            \State $\pi \gets \FontCode{applyFlow}(\pi,t_\mathit{min})$
+            \If{$t_\mathit{min} = t_\mathit{\GoalSetModifier}$}
+                \State \Return $\top$ \label{alg:simulation-run:success}
+            \ElsIf{$t_\mathit{min} = t_\mathit{exp}$}
+                \State $\pi \gets \FontCode{applyStochasticJump}(\pi, e_\mathit{exp})$ \label{alg:simulation-run:s-jump}
+            \ElsIf{$t_\mathit{min} = t_\mathit{prog}$}
+                \State $\pi \gets \FontCode{applyNonstochasticJump}(\pi, e_\mathit{prog}, \AppliedReset)$ \label{alg:simulation-run:ns-jump}
+            \Else
+                \State \Return $\bot$ \label{alg:simulation-run:failure}
+            \EndIf
+        \EndWhile
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Simulation Run}
+\Cref{alg:simulate-run} shows how a single run of a \gls{sac} is simulated.
+At first the expiration times are drawn for each random clock in \Cref{alg:simulate-run:exp}.
+This is done, because the learned decisions of a prophetic agent are based on these expiration times.
+Then, the best $q$-valued initialization is found in the initialization Q-table on the basis of the discretized expiration times.
+With that, the run $\pi$ is initialized in \Cref{alg:simulate-run:init-run}.
+In \Cref{alg:simulate-run:loop}, the main loop starts, where in each iteration the following happens.
+First, the upcoming events and progression choices are computed in \Cref{alg:simulate-run:explore} according to \Cref{alg:explore}.
+Then, the best $q$-valued progression choice is found in the Q-table on the basis of the discretized run.
+Then, in \Cref{alg:simulation-run:next-event}, the minimal time step between all computed events is found.
+Events, which have not been found or chosen, have a time step of $\bot$, which is ordered greater than any actual time step.
+Then, the flow, corresponding to the minimal time step is applied.
+Note, that this time step will at most be $t_\mathit{max}$, as the maximal time step never is $\bot$.
+The next step depends on the event, the minimal time step belongs to.
+If that is a goal intersection, then the run is a success and $\top$ is returned.
+If it belongs to a jump, then that jump is applied.
+Otherwise, the run is a failure and $\bot$ is returned.
+Note, that this method only supports singular interval resets on stochastic jumps, as the nondeterminism in the possible resets is not resolved by an agent.
+Two simulation runs are illustrated in the following \Cref{ex:simulation-runs}.
+
+\begin{example}{Simulation Runs}{simulation-runs}
+    \Cref{fig:example-runs} shows two \ulcolor{purple}{purple} simulation runs.
+    There are four \ulcolor{red}{red} initial choices.
+    In \Cref{fig:example-run-1}, Run 1 starts in the upmost one.
+    The next event is the \ulcolor{orange}{orange} progression choice.
+    Then, the last of the three \ulcolor{yellow}{yellow} progression choices is picked.
+    The next event is the \ulcolor{green}{green} goal intersection.
+    In \Cref{fig:example-run-2}, Run 2 does not reach the \ulcolor{orange}{orange} progression choice, because the \ulcolor{blue}{blue} stochastic jump occurs earlier.
+    After that, the first of the three \ulcolor{yellow}{yellow} progression choices is chosen and afterwards, the run ends with the \ulcolor{green}{green} goal intersection.
+\end{example}
+
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/running-example/run1}
+        \caption{Example run 1}
+        \label{fig:example-run-1}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/running-example/run3}
+        \caption{Example run 2}
+        \label{fig:example-run-2}
+    \end{subfigure}
+    \caption[Simulation runs of a \glsentryshort{sac}]{
+        Two simulation runs within the discretized spaces of \Cref{fig:discretized-states-and-run}.
+        Source: own representation based on \cite[Fig.~13]{rar-journal}.
+    }
+    \label{fig:example-runs}
+\end{figure}
+
+
+\paragraph{Confidence Intervals}
+\Cref{alg:simulate-run} shows how a single run of a \gls{sac} is simulated. 
+If that run reaches a goal state, the algorithm returns $\top$ and otherwise $\bot$.
+Hence, the result of each run is a \emph{Bernoulli random variable} with realization $b \in \{0,1\}$.
+Let $n\in\mathbb{N}$ be the current number of simulation runs and $b_1,\dots,b_n$ the corresponding realizations. 
+The estimated reachability probability is the arithmetic mean $\hat{p} = \frac{1}{n} \sum_{i=1}^n b_i$.
+
+Since $\hat{p}$ is a random value depending on the sampled runs, it is subject to statistical error. 
+This error can be quantified by computing confidence intervals with $\hat{p} \in [a,b]$ for some $a,b \in [0,1]$.
+A confidence level $\delta \in [0,1]$ can be chosen, such that $100 \cdot \delta$\% of computed confidence intervals cover the real probability $p \in [0,1]$. 
+
+There are many ways to compute confidence intervals.
+In this work the commonly used normal approximation is used, which leads to the following interval bounds:
+\[
+    a,b = \hat{p} \pm z_{\alpha}\sqrt{\frac{\hat{p}(1-\hat{p})}{n}}
+\]
+Hereby, $\alpha = 1 - \delta$ is the targeted error rate and $z_\alpha$ is the corresponding $1 - \tfrac{\alpha}{2}$ quantile of a standard normal distribution.
+The simulation can be terminated as soon as the width of the interval $b - a$ falls below a predefined threshold $\omega \in (0,1]$.
+Note, that in \cite{plt-simulation,confidence-intervals} they use confidence intervals based of \emph{Student's t-distribution}.
+
+Assume the estimated probability $\hat{p}$ to either be $0$ or $1$.
+In these cases the width of the interval is 0 and will always be below the threshold $\omega$.
+After the first run $\hat{p}$ will always be 0 or 1.
+Hence, the simulation would terminate after the first run.
+If the actual probability $p$ neither is 0 nor 1, then the likelihood of $\hat{p} \in \{0,1\}$ grows with the number of runs $n$.
+Therefore, in practice a minimum number of runs $n_\mathit{min}$ is introduced preventing premature termination.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{explore}}\label{alg:explore}
+    \begin{algorithmic}[1]
+        \Input Run $\pi \in \InitPaths$
+        \State $t_\mathit{max} \gets \FontCode{getMaximalTimeStep}(\pi)$ \Comment{\Cref{eq:maximal-time-step}}
+        \State $t_{\GoalSetModifier} \gets \FontCode{getGoalIntersection}(\pi, t_\mathit{max})$ \Comment{\Cref{eq:next-goal-intersection}}
+        \State $(t_\mathit{jump}, e) \gets \FontCode{findNextStochasticJump}(\pi, t_\mathit{max})$ \Comment{\Cref{alg:find-next-stochastic-jump}}
+        \State $\mathit{choices} \gets \FontCode{findProgressionChoices}(\pi, t_\mathit{max})$ \Comment{\Cref{alg:find-progression-choices}}
+        \State \Return $(t_\mathit{max}, t_\mathit{\GoalSetModifier}, (t_\mathit{exp}, e), \mathit{choices})$
+    \end{algorithmic}
+\end{algorithm}
+
+\subsection{Training the Q-Learning Agent}\label{ssec:training-the-q-learning-agent}
+The Q-learning agent is trained for a predefined number of \emph{episodes}.
+In each episode the Q-tables are adjusted according to \Cref{eq:q-learning}.
+With probability $\epsilon \in [0,1]$ a random action is chosen over the best-valued one.
+This is represented by the operator $\argmax^\epsilon$.
+This promotes state space exploration and reduces the chance for the agent to converge to local optima.
+
+For this subsection let $\InitQTable$ and $\QTable$ be the initialization and progression Q-table respectively.
+Every entry of the tables is initially valued with zero.
+Also, assume the Q-learning hyperparameters $\alpha$, $\gamma$ and $\epsilon$ to be globally available.
+Epsilon degradation is employed to gradually reduce the exploration rate.
+This encourages broad exploration in initial episodes and reinforcement of optimal choices later.
+Hereby, epsilon never falls below the value $\epsilon_\mathit{min}$ and is decreased by $\epsilon_\mathit{deg}$ after every episode.
+Likewise, assume these parameters to be globally available.
+
+\paragraph{Initial Choices}
+An episode of the training starts with \Cref{alg:train-run}.
+There, the initial choices are optimized.
+The \Crefrange{alg:train-run:exp}{alg:train-run:run} are the same as in \Cref{alg:simulate-run} except for the random exploration policy $\argmax^\epsilon$.
+Then, the initialized run is simulated by calling $\FontCode{trainRunProgression}(\pi)$ defined in \Cref{alg:train-run-progression}.
+With that algorithm, the progression choices are trained.
+The returned value $q_\mathit{max}$ is the q-value of the best-valued progression choice for $\pi$.
+Then, the initialization Q-table is updated according to \Cref{eq:q-learning}.
+As it is the end of the episode, epsilon degradation is applied in \Cref{alg:train:epsilon-deg}.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{trainRun}}\label{alg:train-run}
+    \begin{algorithmic}[1]
+        \State $\ExpTimeVec \gets \mathtt{drawExpirationTimes}()$ \label{alg:train-run:exp}
+        \State $(\CurLoc,\Valuation) \gets \argmax^\epsilon_{(\CurLoc,\Valuation) \in \hat{\InitChoices}}(\InitQTable[\hat{\ExpTimeVec}][(\CurLoc,\Valuation)])$
+        \State $\pi \gets (\CurLoc, \Valuation, \mathbf{0}^{\StocDimensions}, \ExpTimeVec)$ \label{alg:train-run:run}
+        \State $q'_\mathit{max} = \FontCode{trainRunProgression}(\pi)$
+        \State $\InitQTable[\hat{\ExpTimeVec}][(\CurLoc,\Valuation)] \gets (1 - \alpha) \cdot \InitQTable[\hat{\ExpTimeVec}][(\CurLoc,\Valuation)] + \alpha \cdot \gamma \cdot q_\mathit{max}$
+        \State $\epsilon \gets \max(\epsilon_\mathit{min}, \epsilon - \epsilon_\mathit{deg})$ \label{alg:train:epsilon-deg}
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Progression Choices}
+In \Cref{alg:train-run-progression}, the Q-learning agent is trained, to select optimal progression choices.
+The \Crefrange{alg:train-run-progression:explore}{alg:train-run-progression:similarities} are similar to the main loop of \Cref{alg:simulate-run}.
+However, there are three differences:
+\begin{enumerate}
+    \item The selection of the progression choice may be random, due to the random exploration policy with $\epsilon$.
+    \item Instead of a binary value, a positive or negative reward is returned.
+        Hereby, if $\mathit{negative\_reward}<0<\mathit{positive\_reward}$, then the Q-learning agent is trained to \emph{maximize} the probability to reach a goal state.
+        With $\mathit{negative\_reward}<0<\mathit{positive\_reward}$ it is trained to \emph{minimize} that probability.
+    \item The run $\pi$ is not extended directly, but copied and extended to $\pi'$.
+        This is done, because the value of $\pi$ is relevant later.
+\end{enumerate}
+Another difference is, that the algorithm is recursive and not within a regular loop.
+The reason is the following:
+In each step, updating the Q-learning training formula (\Cref{eq:q-learning}), requires the maximal q-value of the next step.
+This is easier to implement with recursion.
+In \Cref{alg:train-run-progression:max-q}, the maximal q-value of all progression choices of step is computed and later returned to the previous step in \Cref{alg:train-run-progression:return-max-q}.
+In-between, the Q-table is updated.
+Therefore, the maximal q-value in the next step is computed by recursing into $\FontCode{trainRunProgression}(\pi')$ with the extended run.
+With this, the q-value for the performed progression choice is updated in \Cref{alg:train-run-progression:update}.
+Note, that the reward for the current step is defined as $\mathit{step\_reward}$.
+Hereby, a negative value encourages the learning of choices, which lead to runs with fewer steps, which are faster to execute.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{trainRunProgression}}\label{alg:train-run-progression}
+    \begin{algorithmic}[1]
+        \Input Run $\pi \in \Paths$
+        \State $(t_\mathit{max}, t_\mathit{\GoalSetModifier}, (t_\mathit{exp}, e_\mathit{exp}), \mathit{choices}) \gets \FontCode{explore}(\pi)$ \label{alg:train-run-progression:explore} \Comment{\Cref{alg:explore}}
+        \State $(t_\mathit{prog}, e_\mathit{prog}, \AppliedReset) \gets \argmax^\epsilon_{c \in \mathit{choices}}(\QTable[\hat{\pi}][c])$ \Comment{$\hat{\pi}$ is the discretized run $\pi$}
+        \State $t_\mathit{min} \gets \min(t_\mathit{max}, t_\mathit{\GoalSetModifier}, t_\mathit{exp}, t_\mathit{prog})$ \label{alg:train-run-progression:next-event}  \Comment{$t_\mathit{max} < \bot$}
+        \State $\pi' \gets \FontCode{applyFlow}(\pi,t_\mathit{min})$
+        \If{$t_\mathit{min} = t_\mathit{\GoalSetModifier}$}
+            \State \Return $\mathit{positive\_reward}$ \label{alg:train-run-progression:success}
+        \ElsIf{$t_\mathit{min} = t_\mathit{exp}$}
+            \State $\pi' \gets \FontCode{applyStochasticJump}(\pi, e_\mathit{exp})$ \label{alg:train-run-progression:s-jump}
+        \ElsIf{$t_\mathit{min} = t_\mathit{prog}$}
+            \State $\pi' \gets \FontCode{applyNonstochasticJump}(\pi, e_\mathit{prog}, \AppliedReset)$ \label{alg:train-run-progression:ns-jump}
+        \Else
+            \State \Return $\mathit{negative\_reward}$ \label{alg:train-run-progression:failure}
+        \EndIf \label{alg:train-run-progression:similarities}
+        \State $q_\mathit{max} \gets \argmax_{c \in \mathit{choices}}(\QTable[\hat{\pi}][c])$ \label{alg:train-run-progression:max-q}
+        \State $q'_\mathit{max} \gets \FontCode{trainRunProgression}(\pi')$
+        \State $\mathit{choice} \gets (t_\mathit{prog}, e_\mathit{prog}, \AppliedReset)$ \Comment{to simplify notation}
+        \State $\QTable[\hat{\pi}][\mathit{choice}] \gets (1 - \alpha) \cdot \QTable[\hat{\pi}][\mathit{choice}] + \alpha (\mathit{step\_reward} + \gamma \cdot q'_\mathit{max})$ \label{alg:train-run-progression:update}
+        \State \Return $q_\mathit{max}$ \label{alg:train-run-progression:return-max-q}
+    \end{algorithmic}
+\end{algorithm}
+
+\subsection{Leveraging the Reach Tree}\label{ssec:leveraging-the-reach-tree} % TODO check intro and paragraph titles and reference chapter 2
+The secondary goal of this work is to evaluate how the reach tree can be leveraged, to increase the efficiency of the simulation.
+The reach tree and the surrounding reachability analysis have been introduced in \Cref{ssec:reachability-analysis}.
+In this subsection, it is shown, that simulation on the reach tree directly is unreasonable.
+However, it is shown, how the reach tree may still aid the simulation, when the stochastic dimensions are discarded. 
+The reasoning is based on the graphical representation of a reach tree in \Cref{fig:graphical-flowpipe-and-reach-tree} and the runtime evaluation of reachability analysis in \Cref{fig:runtime-flowpipe-backwards-refinement}.
+
+\begin{figure}[t]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/nonstochastic-reach-tree/flowpipe-r2}
+        \caption{Expiration time 2}
+        \label{fig:nonstochastic-reach-tree-exp-2}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=0.8\textwidth]{tikz/nonstochastic-reach-tree/flowpipe-r4}
+        \caption{Expiration time $> 3$}
+        \label{fig:nonstochastic-reach-tree-exp-4}
+    \end{subfigure}
+    \caption[Nonstochastic reach tree]{
+        Flowpipes of the nonstochastic reach tree for two expiration times of $r$ of the \gls{sac} in \Cref{fig:sac-example}.
+        Source: own representation based on \cite[Fig.~13]{rar-journal}.
+    }
+    \label{fig:nonstochastic-reach-tree}
+\end{figure}
+
+\paragraph{Simulation on the Reach Tree}
+The reach tree describes all possible runs of the \gls{sac} $\SAC$ up to the time bound $\TimeBound$.
+Assume, that $\SAC$ is unrolled up to some jump bound $\JumpBound$.
+Then, the expiration time of every copy of each random clock can be drawn independent of the simulation.
+This removes the stochasticity within the reach tree, as explained in the following.
+Each flowpipe segment is described by an $\mathcal{H}$-polyhedron.
+The expiration times can replace their respective variables in the inequalities.
+If the resulting segment is nonempty, then every state within can be reached, using some history-dependent prophetic scheduler.
+This way, the nondeterminism does not have to be resolved and paths through the reach tree can be simulated.
+For a reach tree node, if its location is a goal location and its flowpipe segment intersects the goal valuation, then the goal states may be reachable.
+That intersection can be computed and also described by an $\mathcal{H}$-polyhedron.
+Then, the expiration times can be inserted, and it can be checked if the result is nonempty. 
+If so, the goal states are reachable given the expiration times, assuming some history-dependent prophetic scheduler.
+This approach is illustrated in the following \Cref{ex:nonstochastic-reach-tree}.
+
+\begin{example}{Nonstochastic Reach Tree}{nonstochastic-reach-tree}
+    \Cref{fig:nonstochastic-reach-tree} shows the flowpipes of two nonstochastic reach trees for the \gls{sac} $\SAC$ with $\Lab = \{r\}$ from \Cref{fig:sac-example}.
+    In \Cref{fig:nonstochastic-reach-tree-exp-2}, the expiration time of $r$ is 2 and only the flowpipe segments along the upper trace are nonempty.
+    In \Cref{fig:nonstochastic-reach-tree-exp-4}, the expiration time is greater than 3 and hence, only the segments of the lower trace are nonempty.
+    In both cases the intersection with the goal states is shown.
+\end{example}
+
+This way, the continuous nondeterminism does not have to be resolved.
+Yet, there is still discrete nondeterminism in selecting the next reach tree node, when multiple options are possible.
+However, this can be resolved via Q-learning, where the state space is made up of the discretized expiration times and the reach tree node ID.
+Compared to the simulation on the \gls{sac}, the state and action space of the Q-learning agent are way smaller.
+This leads to faster and better learning.
+
+\paragraph{Comparison to Reachability Analysis}
+Here, the simulation on the reach tree, described above, is compared to the reachability analysis explained in \Cref{ssec:reachability-analysis}.
+
+In reachability analysis, the intersections between the goal states and the flowpipe segments are computed.
+These intersections are then extracted, and the unexpired random clocks are lifted.
+Afterwards, multidimensional Monte Carlo integration is applied to approximate the maximal prophetic reachability probabilities (\Cref{def:pmrp}).
+Hereby, a fixed number of iterations is performed.
+In each iteration, an expiration time vector is sampled, and it is checked whether the sample lies within any of the intersections.
+The reachability probability is then estimated as the ratio of successes to the total number of iterations.
+
+In the simulation approach, the intersections between the goal states and the flowpipe segments are also computed.
+Then, a fixed number of simulation runs is performed.
+Each run begins by sampling an expiration time vector.
+Then, the reach tree is traversed from the root until either a goal state is intersected, or the path cannot be extended further.
+Hereby, nondeterministic choices between child nodes have to be resolved by a Q-learning agent.
+The reachability probability is then estimated as the ratio of successes to the total number of iterations.
+
+The key difference between the methods lies in how matching intersections are found.
+If a match exists, then the Monte Carlo method is guaranteed to identify it.
+This is not necessarily the case for the simulation, which may produce false negatives.
+This is due to the necessary discretizations for Q-learning and the nature of simulation.
+Additionally, the Q-leaning agent has to be trained, which requires an additional number of runs.
+
+In \Cref{fig:runtime-flowpipe-backwards-refinement}, the contribution of the integration to the total runtime of the reachability analysis is negligible \cite{rar-journal}.
+Hence, replacing it with a more efficient method is unnecessary.
+
+In conclusion, multidimensional Monte Carlo integration \emph{can} be replaced by simulation on the reach tree.
+However, there are virtually no performance benefits at the cost of accuracy.
+Hence, simulation on the reach tree is not further evaluated in this work.
+
+\begin{algorithm}[t]
+    \caption{\FontCode{reduceReachTree}}\label{alg:reach-tree-reduction}
+    \begin{algorithmic}[1]
+        \Require Reach tree $\ReachTree = (\TreeNodes, \TreeEdges)$, Goal nodes $\GoalNodes$
+        \Input Reach tree node $\mathit{node} = (i, \SymbolicStateSet) \in \TreeNodes$
+        \State $\mathit{goal\_reachable} \gets i \in \GoalNodes$
+        \ForAll{$(\mathit{node},e,\mathit{child}) \in \TreeEdges$}
+            \If{$\FontCode{reduceReachTree}(\mathit{child})$} \Comment{goal reachable in subtree}
+                \State $\mathit{goal\_reachable} \gets \top$ \label{alg:reach-tree-reduction:subtree-match}
+            \ElsIf{$\Event(e) = \bot$} \Comment{voluntary jump}
+                \State $\TreeEdges \gets \TreeEdges \setminus \{ (\mathit{node},e,\mathit{child}) \}$ \Comment{cut off child} \label{alg:reach-tree-reduction:subtree-cut}
+            \EndIf
+        \EndFor
+        \State \Return $\mathit{goal\_reachable}$
+    \end{algorithmic}
+\end{algorithm}
+
+\paragraph{Reducing the State Space}
+Reach tree generation can aid the simulation in the following way.
+It is based on the following observation.
+The generation of the reach tree is completely independent of the stochastic dimensions.
+By definition, they are not included in any invariant, guard or goal state.
+\Cref{fig:graphical-reach-tree} would look exactly the same, if the stochastic dimensions did not exist.
+They are included, so that their values can be carried along and evaluated in the goal states.
+However, without analysis, this is not necessary.
+Additionally, the \gls{sac} does not have to be unrolled.
+
+Even without the stochastic dimensions, it can still be checked which flowpipe segments intersect the goal states.
+Based on this, the reach tree can be cut using \Cref{alg:reach-tree-reduction}, which is based on \cite[Algorithm~1]{plt-simulation}.
+The algorithm removes all subtrees, which will never lead to a goal state.
+It requires a reach tree with goal nodes, as defined in \Cref{ssec:reachability-analysis}, to be globally available.
+The algorithm is recursive and takes a reach tree node as input.
+The boolean variable $\mathit{goal\_reachable} \in \{\bot,\top\}$ indicates whether the goal is potentially reachable in the current subtree or definitely not.
+Initially, it is $\top$ if the current node is a goal node and with $\bot$ otherwise.
+Then, the subtrees are evaluated.
+If the goal is potentially reachable in the subtree of a child, then it is also considered reachable in the current node's subtree (\Cref{alg:reach-tree-reduction:subtree-match}).
+Otherwise, if the child is reachable voluntarily via nonstochastic jump, then it is unreasonable to explore the subtree of the child and hence, it is cut off (\Cref{alg:reach-tree-reduction:subtree-cut}).
+In the end, $\mathit{goal\_reachable}$ for the current subtree is returned, to be used in the subtree of the parent.
+
+The reduced reach tree can be used to \emph{guide} the simulation.
+Hereby, runs that cannot lead to a goal state can be aborted prematurely.
+This should reduce the runtimes of training episodes and simulation runs.
+Additionally, it may aid the Q-learning agent in learning optimal choices.
+Without unrollment, the amount of times a stochastic jump can be taken is not limited by some jump bound.
+
+\ifSubfilesClassLoaded{\printbibliography}
+
+\end{document}
